@@ -1,0 +1,365 @@
+import re
+
+class Parser:
+    @staticmethod
+    def parse_blank_form_content(content):
+        field_titles = {
+            'L01': 'To',
+            'L02': 'From',
+            'L03': 'Prec',
+            'L04': 'DTG',
+            'L05': 'Subject',
+            'L06': 'Message'
+        }
+        prec_mapping = {
+            'R': 'Routine',
+            'P': 'Priority',
+            'I': 'Immediate',
+            'F': 'Flash'
+        }
+        parsed_dict = Parser.parse_form_fields(content, field_titles, {'Prec': prec_mapping})
+        # Replace literal \n and \n\n with <br> in Message field
+        if 'Message' in parsed_dict:
+            parsed_dict['Message'] = parsed_dict['Message'].replace('\\n\\n', '<br><br>').replace('\\n', '<br>')
+        return Parser.format_fields_in_two_columns(parsed_dict, 'Message')
+
+    @staticmethod
+    def parse_sitrep_content(content):
+        field_titles = {
+            'L01': 'To',
+            'L02': 'From',
+            'L03': 'Prec',
+            'L04': 'State',
+            'L05': 'Grid',
+            'L06': 'Scope',
+            'L07': 'DTG',
+            'L08': 'Expires',
+            'L09': 'Status',
+            'L10': 'Narrative'
+        }
+        mappings = {
+            'Prec': {
+                'R': 'Routine',
+                'P': 'Priority',
+                'I': 'Immediate',
+                'F': 'Flash'
+            },
+            'Scope': {
+                'L': 'Local',
+                'R': 'Regional',
+                'N': 'National',
+                'U': 'Unknown'
+            },
+            'Status': {
+                'N': 'New',
+                'O': 'On Going',
+                'R': 'Resolved',
+                'U': 'Unknown'
+            }
+        }
+        parsed_dict = Parser.parse_form_fields(content, field_titles, mappings)
+        # Replace literal \n and \n\n with <br> in Narrative field
+        if 'Narrative' in parsed_dict:
+            parsed_dict['Narrative'] = parsed_dict['Narrative'].replace('\\n\\n', '<br><br>').replace('\\n', '<br>')
+        return Parser.format_fields_in_two_columns(parsed_dict, 'Narrative')
+
+    @staticmethod
+    def parse_statrep_content(content, statrep_fields):
+        field_titles = {
+            'L01a': 'To',
+            'L01b': 'From',
+            'L02': 'Scope',
+            'L03': 'DTG',
+            'L04': 'State',
+            'L05': 'Grid',
+            'L06': 'Map Pin',
+            'L07': 'Power',
+            'L08': 'Pub Water',
+            'L09': 'Medical',
+            'L10': 'Ovr Air Comms',
+            'L11': 'Travl Cndtns',
+            'L12': 'Internet',
+            'L13': 'Fuel',
+            'L14': 'Food',
+            'L15': 'Criminal Act',
+            'L16': 'Civil',
+            'L17': 'Political',
+            'L18': 'Remarks or Narrative'
+        }
+        status_mapping = {
+            'G': 'Green',
+            'Y': 'Yellow',
+            'R': 'Red',
+            'U': 'Unknown'
+        }
+        mappings = {
+            'Scope': {
+                'C': 'My Community',
+                'N': 'My County',
+                'R': 'My Region',
+                'O': 'Other Location'
+            },
+            'Map Pin': status_mapping,
+            'Power': status_mapping,
+            'Pub Water': status_mapping,
+            'Medical': status_mapping,
+            'Ovr Air Comms': status_mapping,
+            'Travl Cndtns': status_mapping,
+            'Internet': status_mapping,
+            'Fuel': status_mapping,
+            'Food': status_mapping,
+            'Criminal Act': status_mapping,
+            'Civil': status_mapping,
+            'Political': status_mapping
+        }
+        parsed_dict = Parser.parse_form_fields(content, field_titles, mappings)
+        if not parsed_dict.get("Scope", "").strip():
+            parsed_dict["Scope"] = "My Location"
+        for field in statrep_fields:
+            if not parsed_dict.get(field, "").strip():
+                parsed_dict[field] = "Green"
+        print(f"Passing statrep_fields to format: {statrep_fields}")
+        return Parser.format_fields_in_two_columns(parsed_dict, 'Remarks or Narrative', statrep_fields)
+
+    @staticmethod
+    def parse_b2s_form_content(content):
+        parsed = {
+            'From': re.search(r':hdr_fm:\s*(.*?)\s*(?=:)', content, re.DOTALL),
+            'DTG': re.search(r':hdr_ed:\s*(.*?)\s*(?=:)', content, re.DOTALL),
+            'Prec': re.search(r':prec:\s*(.*?)\s*(?=:)', content, re.DOTALL),
+            'Subject': re.search(r':sub:\s*(.*?)\s*(?=:)', content, re.DOTALL),
+            'Message': re.search(r':mg:\s*(.*?)(?=$)', content, re.DOTALL)
+        }
+        for key in parsed:
+            if parsed[key]:
+                parsed[key] = parsed[key].group(1).strip().replace('\r\n', '\n')
+            else:
+                parsed[key] = ''
+        prec_mapping = {
+            'R': 'Routine',
+            'P': 'Priority',
+            'I': 'Immediate',
+            'F': 'Flash'
+        }
+        parsed['Prec'] = prec_mapping.get(parsed['Prec'].upper(), parsed['Prec'])
+        return Parser.format_b2s_fields_in_two_columns(parsed, 'Message')
+
+    @staticmethod
+    def parse_form_fields(content, field_mapping, value_mappings=None):
+        parsed = {title: '' for title in field_mapping.values()}
+        lines = content.splitlines()
+        for line in lines:
+            for key, title in field_mapping.items():
+                if line.startswith(key):
+                    value = line[len(key):].strip().strip(',')
+                    if value_mappings and title in value_mappings:
+                        original = value
+                        value = value_mappings[title].get(value, value)
+                        if value == original:
+                            print(f"No mapping found for {original} in {title}")
+                    parsed[title] = value
+                    break
+        return parsed
+
+    @staticmethod
+    def format_fields_in_two_columns(parsed_dict, last_field, statrep_fields=None):
+        html = """
+        <style>
+            .field-table { width: 100%; border-collapse: collapse; }
+            .field-cell { width: 50%; padding: 2px; vertical-align: top; white-space: nowrap; }
+            .label { font-weight: bold; color: black; }
+            .priority { color: #FF0000; font-weight: bold; }
+            .status-green { color: #00CC00; font-weight: bold; }
+            .status-orange { color: #FFCC00; font-weight: bold; }
+            .status-red { color: #FF0000; font-weight: bold; }
+            .status-gray { color: #808080; font-weight: bold; }
+        </style>
+        <table class="field-table">
+        """
+        items = list(parsed_dict.items())
+        last_index = len(items) - 1
+        for i in range(0, last_index, 2):
+            html += "<tr>"
+            html += Parser._render_field_cell(items[i], statrep_fields)
+            html += Parser._render_field_cell(items[i+1], statrep_fields) if i+1 < last_index else "<td></td>"
+            html += "</tr>"
+        html += "<tr><td colspan='2' style='height:10px;'></td></tr>"
+        title, value = items[last_index]
+        html += "<tr><td colspan='2'>"
+        html += f"<div style='display: block; width: 100%; font-weight: bold;'>{title}:</div>"
+        html += f"<div style='display: block; width: 100%; white-space: pre-wrap; word-wrap: break-word;'>{value}</div>"
+        html += "</td></tr></table>"
+        return html
+
+    @staticmethod
+    def format_b2s_fields_in_two_columns(parsed_dict, last_field):
+        html = """
+        <style>
+            .field-table { width: 100%; border-collapse: collapse; }
+            .field-cell { width: 50%; padding: 6px; vertical-align: top; }
+            .label { font-weight: bold; color: #2C3E50; min-width: 80px; display: inline-block; }
+            .priority { color: red; font-weight: bold; }
+            .section-header { 
+                font-size: 14pt;
+                font-weight: bold;
+                color: #16A085;
+                margin: 10px 0 5px;
+                border-bottom: 1px solid #E0E0E0;
+                padding-bottom: 4px;
+            }
+            .message-box {
+                background-color: #F8F9F9;
+                padding: 10px;
+                border-left: 4px solid #16A085;
+                margin-top: 10px;
+                white-space: pre-wrap;
+                word-wrap: break-word;
+            }
+        </style>
+        <div class="section-header">Message Details</div>
+        <table class="field-table">
+        """
+        items = list(parsed_dict.items())
+        last_index = len(items) - 1
+        for i in range(0, last_index, 2):
+            html += "<tr>"
+            html += Parser._render_b2s_field_cell(items[i])
+            html += Parser._render_b2s_field_cell(items[i+1]) if i+1 < last_index else "<td></td>"
+            html += "</tr>"
+        html += "</table>"
+        if last_field in parsed_dict and parsed_dict[last_field]:
+            html += f"<div class='message-box'><strong>Message:</strong>\n{parsed_dict[last_field]}</div>"
+        return html
+
+    @staticmethod
+    def _render_field_cell(item, statrep_fields=None):
+        title, value = item
+        cell_content = Parser._render_field_cell_content(title, value, statrep_fields)
+        return f"<td>{cell_content}</td>"
+
+    @staticmethod
+    def _render_b2s_field_cell(item):
+        title, value = item
+        cell_content = Parser._render_b2s_field_cell_content(title, value)
+        return f"<td>{cell_content}</td>"
+
+    @staticmethod
+    def _render_field_cell_content(title, value, statrep_fields=None):
+        display_value = value if value.strip() != "" else "Unknown"
+        print(f"Rendering field: {title}, value: {display_value}")
+        if title == 'Prec' and display_value not in ("Routine", "Unknown"):
+            print(f"Applying priority class for {title}: {display_value}")
+            return f"<span class='label priority'>{title}:</span> <span class='priority'>{display_value}</span>"
+        elif statrep_fields and title in statrep_fields:
+            first_char = display_value[0].upper() if display_value else ""
+            print(f"Checking statrep field {title}, first_char: {first_char}")
+            if first_char == "G":
+                return f"<span class='label'>{title}:</span> <span class='status-green'>{display_value}</span>"
+            elif first_char == "Y":
+                return f"<span class='label'>{title}:</span> <span class='status-orange'>{display_value}</span>"
+            elif first_char == "R":
+                return f"<span class='label'>{title}:</span> <span class='status-red'>{display_value}</span>"
+            elif first_char == "U":
+                return f"<span class='label'>{title}:</span> <span class='status-gray'>{display_value}</span>"
+            else:
+                return f"<span class='label'>{title}:</span> {display_value}"
+        else:
+            return f"<span class='label'>{title}:</span> {display_value}"
+
+    @staticmethod
+    def _render_b2s_field_cell_content(title, value):
+        display_value = value if value.strip() != "" else "Unknown"
+        if title == 'Prec' and display_value not in ("Routine", "Unknown"):
+            return f"<span class='label priority'>{title}:</span> <span class='priority'>{display_value}</span>"
+        else:
+            return f"<span class='label'>{title}:</span> {display_value}"
+
+    @staticmethod
+    def parse_unknown_content(content, form_type):
+        try:
+            if form_type == 'HTML Form':
+                content = re.sub(r'<[^>]+>', '', content)
+            lines = content.splitlines()
+            parsed_fields = []
+            skip_patterns = [
+                r'^\d+\.\d+\.\d+$',
+                r'^---',
+                r'^QTC',
+                r'^[A-Z\s\d\.\$]+$'
+            ]
+            for line in lines:
+                line = line.strip()
+                if not line:
+                    continue
+                if any(re.match(pattern, line, re.IGNORECASE) for pattern in skip_patterns):
+                    continue
+                match = re.match(r'^:?([a-zA-Z0-9]+):\d*\s*(.*)$', line)
+                if match:
+                    key, value = match.groups()
+                    key = key.strip().lower()
+                    value = value.strip()
+                    if key in ['hdr_fm', 'hdr_ed']:
+                        continue
+                    parsed_fields.append((key, value))
+                else:
+                    if len(line) > 20:
+                        parsed_fields.append((None, line))
+            html = """
+            <style>
+                .field-table { width: 100%; font-size: 12pt; line-height: 1.2; }
+                .field-row { border-bottom: 1px solid #E0E0E0; margin: 0; }
+                .field-cell { padding: 2px; vertical-align: top; }
+                .label { font-weight: bold; color: %s; min-width: 80px; }
+                .value { color: %s; margin-left: 5px; }
+                .long-text { white-space: pre-wrap; word-wrap: break-word; padding: 2px 0; margin-top: 4px; }
+            </style>
+            <table class="field-table">
+            """ % (AppTheme.COLORS['text'], AppTheme.COLORS['text'])
+            for i in range(len(parsed_fields)):
+                key, value = parsed_fields[i]
+                is_last_field = i == len(parsed_fields) - 1
+                is_long_text = key is None or '\n' in value or len(value) > 100 or is_last_field
+                value = value.replace('<', '&lt;').replace('>', '&gt;')
+                if is_long_text:
+                    html += """
+                    <tr class="field-row">
+                        <td colspan="2" class="field-cell long-text">
+                            %s<span class="value">%s</span>
+                        </td>
+                    </tr>
+                    """ % (('<span class="label">%s:</span><br>' % key.upper()) if key else '', value)
+                else:
+                    html += '<tr class="field-row">'
+                    html += """
+                        <td class="field-cell"><span class="label">%s:</span><span class="value">%s</span></td>
+                    """ % (key.upper(), value)
+                    if i + 1 < len(parsed_fields) and not is_last_field:
+                        key2, value2 = parsed_fields[i + 1]
+                        is_long_text2 = key2 is None or '\n' in value2 or len(value2) > 100 or (i + 1 == len(parsed_fields) - 1)
+                        value2 = value2.replace('<', '&lt;').replace('>', '&gt;')
+                        if is_long_text2:
+                            html += "</tr><tr class='field-row'>"
+                            html += """
+                            <td colspan="2" class="field-cell long-text">
+                                %s<span class="value">%s</span>
+                            </td>
+                            </tr>
+                            """ % (('<span class="label">%s:</span><br>' % key2.upper()) if key2 else '', value2)
+                            i += 1
+                        else:
+                            html += """
+                            <td class="field-cell"><span class="label">%s:</span><span class="value">%s</span></td>
+                            </tr>
+                            """ % (key2.upper(), value2)
+                            i += 1
+                    else:
+                        html += "<td></td></tr>"
+            html += "</table>"
+            return html
+        except Exception as e:
+            return """
+            <div style="font-size: 12pt; line-height: 1.5; color: %s;">
+                <p>Error parsing content: %s</p>
+                <p>%s</p>
+            </div>
+            """ % (AppTheme.COLORS['text'], str(e), content.replace('<', '&lt;').replace('>', '&gt;'))
