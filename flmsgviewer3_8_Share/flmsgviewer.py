@@ -1409,8 +1409,9 @@ class FileViewerApp(QMainWindow):
                             <div class="note-content">
                     """
                     if note_content.strip():
+                        formatted_content = note_content.replace('\n', '<br>')
                         html_content += f"""
-                                <p>{note_content.replace('\n', '<br>')}</p>
+                        <p>{formatted_content}</p>
                         """
                     else:
                         html_content += """
@@ -1629,9 +1630,10 @@ class FileViewerApp(QMainWindow):
                         <div class="note-content">
                 """
                 if note_content.strip():
+                    formatted_content = note_content.replace('\n', '<br>')
                     html_content += f"""
-                            <p>{note_content.replace('\n', '<br>')}</p>
-                """
+                    <p>{formatted_content}</p>
+                    """
                 else:
                     html_content += """
                             <p>[No note content]</p>
