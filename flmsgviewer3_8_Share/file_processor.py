@@ -43,7 +43,7 @@ class FileProcessor(QThread):
     def run(self):
         self.files = []
         now = datetime.datetime.now()
-        cutoff = self._calculate_cutoff(now)
+        start, end = self._calculate_date_range(now)
         supported_exts = ('.k2s', '.b2s', '.213', '.25a', '.309', '.w2s', '.s2s', '.html')
         for directory in self.directories:
             dir_path = Path(directory)
@@ -58,7 +58,7 @@ class FileProcessor(QThread):
                 try:
                     file_mtime = file_path.stat().st_mtime
                     file_date = datetime.datetime.fromtimestamp(file_mtime)
-                    if cutoff and file_date < cutoff:
+                    if (start and file_date < start) or (end and file_date > end):
                         continue
                     if file_path.suffix.lower() == '.b2s':
                         form_type = "B2s Blank"
@@ -107,7 +107,20 @@ class FileProcessor(QThread):
         print(f"Processed {len(self.files)} files, show_only_highlighted={self.show_only_highlighted}, show_only_sig_k2s={self.show_only_sig_k2s}")
         self.file_found.emit()
 
+    def _calculate_date_range(self, now):
+        """(start, end) datetimes for the date filter; None means no limit on that side.
+        A custom range covers both days in full, e.g. Jul 1 00:00 to Jul 31 23:59:59."""
+        if not self.date_range:
+            return None, None
+        if isinstance(self.date_range, tuple) and len(self.date_range) == 2:
+            from_date, to_date = self.date_range
+            start = datetime.datetime(from_date.year(), from_date.month(), from_date.day(), 0, 0, 0)
+            end = datetime.datetime(to_date.year(), to_date.month(), to_date.day(), 23, 59, 59)
+            return start, end
+        return self._calculate_cutoff(now), None
+
     def _calculate_cutoff(self, now):
+        """Start time for the 'Last 24 Hours' / 'Last N Days' choices."""
         if not self.date_range:
             return None
         if isinstance(self.date_range, str):
