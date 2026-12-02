@@ -3,7 +3,7 @@ import re
 from PyQt5.QtCore import QThread, pyqtSignal, QDate
 from pathlib import Path
 import datetime
-from form_types import detect_form_type, precedence_label, FORMS_WITH_PRECEDENCE
+from form_types import detect_form_type, precedence_label, FORMS_WITH_PRECEDENCE, is_every_form_type
 
 class FileProcessor(QThread):
     file_found = pyqtSignal()
@@ -74,7 +74,7 @@ class FileProcessor(QThread):
                         has_signature = self._has_signature_block(content)
                     if self.show_only_sig_k2s and not has_signature:
                         continue
-                    if not self.form_type or form_type in self.form_type:
+                    if not self.form_type or is_every_form_type(self.form_type) or form_type in self.form_type:
                         prec_label = self._extract_prec_label(content)
                         map_pin_label = self._extract_map_pin_label(content)
                         is_critical = self._is_critical_message(form_type, prec_label, map_pin_label)

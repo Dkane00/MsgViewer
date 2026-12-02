@@ -26,7 +26,7 @@ from file_processor import FileProcessor
 from parser import Parser
 from tag_manager import TagManager
 from custom_theme_dialog import CustomThemeDialog
-from form_types import detect_form_type, FORMS_WITH_PRECEDENCE
+from form_types import detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type
 import re
 import webbrowser
 
@@ -2142,7 +2142,7 @@ class FileViewerApp(QMainWindow):
     def _update_filter_button(self):
         """Steady (non-flashing) look: amber 'Filters: ON' with a summary tooltip while filtering."""
         parts = []
-        if self.form_type:
+        if self.form_type and not is_every_form_type(self.form_type):  # all ticked = no filter
             parts.append("Forms: " + ", ".join(self.form_type))
         if self.show_only_sig_k2s:
             parts.append("Signed files only")

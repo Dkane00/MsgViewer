@@ -3,17 +3,14 @@ from PyQt5.QtCore import Qt, QDate
 from app_theme import AppTheme
 from tag_manager import TagManager
 from manage_tags_dialog import ManageTagsDialog
+from form_types import FILTER_FORM_TYPES
 
 class FilterDialog(QDialog):
     def __init__(self, tag_manager, parent=None):
         super().__init__(parent)
         self.tag_manager = tag_manager
         self.setWindowTitle("Filter Settings")
-        self.form_types = [
-            'SitRep', 'AmRRON Blank', 'B2s Blank', 'StatRep', 'SpotRep',
-            'ICS 213 Form', 'K2s Form', 'ICS 25a Form', 'ICS 309 Form',
-            'W2s Form', 'S2s Form', 'HTML Form'
-        ]
+        self.form_types = list(FILTER_FORM_TYPES)
         self.date_ranges = ['Last 24 Hours', 'Last 3 Days', 'Last 7 Days', 'Last 30 Days']
         self.CUSTOM_RANGE = 'Custom range'
         self.selected_forms = parent.form_type if hasattr(parent, 'form_type') and isinstance(parent.form_type, list) else []
@@ -31,6 +28,18 @@ class FilterDialog(QDialog):
         layout.setContentsMargins(10, 10, 10, 10)
 
         form_group = QGroupBox("Form Type")
+        form_outer = QVBoxLayout()
+        form_buttons = QHBoxLayout()
+        form_buttons.addStretch()
+        all_forms_btn = QPushButton("All")
+        all_forms_btn.setToolTip("Tick every form type")
+        all_forms_btn.clicked.connect(lambda: self._set_all_forms(True))
+        form_buttons.addWidget(all_forms_btn)
+        no_forms_btn = QPushButton("None")
+        no_forms_btn.setToolTip("Untick every form type (no form type filter)")
+        no_forms_btn.clicked.connect(lambda: self._set_all_forms(False))
+        form_buttons.addWidget(no_forms_btn)
+        form_outer.addLayout(form_buttons)
         form_layout = QGridLayout()
         form_layout.setSpacing(5)
         self.form_checkboxes = {}
@@ -40,7 +49,8 @@ class FilterDialog(QDialog):
             col = 0 if i < 6 else 1
             row = i if i < 6 else i - 6
             form_layout.addWidget(cb, row, col)
-        form_group.setLayout(form_layout)
+        form_outer.addLayout(form_layout)
+        form_group.setLayout(form_outer)
         layout.addWidget(form_group)
 
         # Show only: switches that aren't form types (they used to be mixed in with them)
@@ -185,6 +195,10 @@ class FilterDialog(QDialog):
                 "The From date is after the To date.\nPlease fix the dates (or click Clear All).")
             return
         super().accept()
+
+    def _set_all_forms(self, checked):
+        for cb in self.form_checkboxes.values():
+            cb.setChecked(checked)
 
     def _set_all_tags(self, checked):
         for cb in self.tag_checkboxes.values():

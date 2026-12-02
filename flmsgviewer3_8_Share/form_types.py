@@ -28,6 +28,20 @@ EXTENSION_FORMS = {
     '.html': 'HTML Form',
 }
 
+# The form types offered in the Filters window, in the order shown there
+FILTER_FORM_TYPES = [
+    'SitRep', 'AmRRON Blank', 'B2s Blank', 'StatRep', 'SpotRep',
+    'ICS 213 Form', 'K2s Form', 'ICS 25a Form', 'ICS 309 Form',
+    'W2s Form', 'S2s Form', 'HTML Form',
+]
+
+
+def is_every_form_type(selected):
+    """True when every form type is ticked: that means no form filter at all,
+    so even messages whose type can't be worked out ('Unknown') still show."""
+    return set(FILTER_FORM_TYPES) <= set(selected or [])
+
+
 # Precedence codes. The SpotRep uses the military letters O (Immediate) and Z (Flash).
 PRECEDENCE = {
     'R': 'Routine',
