@@ -14,11 +14,11 @@ from PyQt5.QtWidgets import (
     QTextEdit, QScrollBar, QFileDialog, QStatusBar,
     QMessageBox, QMenu, QFrame, QCheckBox, QStackedWidget, QComboBox, QDialog,
     QGroupBox, QLineEdit, QListWidget, QGridLayout, QSplitter, QHeaderView, QScrollArea,
-    QStyledItemDelegate
+    QStyledItemDelegate, QSizePolicy
 )
 from PyQt5.QtCore import Qt, QTimer, QDate, QByteArray, QSize, QFileSystemWatcher
 import unicodedata
-from PyQt5.QtGui import QFontMetrics, QPalette, QColor, QIcon, QBrush, QTextCursor
+from PyQt5.QtGui import QFontMetrics, QPalette, QColor, QIcon, QBrush, QTextCursor, QPixmap
 from app_theme import AppTheme
 from note_dialog import NoteDialog
 from filter_dialog import FilterDialog
@@ -438,29 +438,52 @@ class FileViewerApp(QMainWindow):
             self.show_styled_message("No message file directories found, please add message directories", 6000, "#000000")
         else:
             if self.settings_load_error and 'No such file or directory' not in self.settings_load_error:
-                self.show_styled_message(f"Using default settings due to error: {self.settings_load_error}", 15000, "#CC0000")
+                self.set_status("Couldn't load settings: using defaults", 'error')
                 self._show_error_dialog("Error", f"Unable to load settings: {self.settings_load_error}")
             if not self.has_kleopatra:
-                self.show_styled_message("Kleopatra not installed, signature verification disabled", 10000, "#800000")
+                self._kleopatra_warned = True
+                self.set_status("Kleopatra not installed: signature checking is off", 'warning')
+
+    # How long each kind of status message stays (milliseconds; 0 = until the next message)
+    STATUS_TIMEOUTS = {'info': 5000, 'new': 15000, 'warning': 30000, 'error': 0}
 
     def show_styled_message(self, text, timeout, color):
-        """Display a styled message in the status bar with tooltip."""
-        # Callers pass the light-theme colours; swap them for the current theme's
+        """Older calls pass a colour; it now just picks the kind of message.
+        (The timeout passed in is no longer used: each kind has its own.)"""
+        level = {'#CC0000': 'error', '#800000': 'warning'}.get(color.upper(), 'info')
+        self.set_status(text, level)
+
+    def set_status(self, text, level='info'):
+        """Show a message in the status bar. level: 'info' (5 s), 'new' (new message, 15 s),
+        'warning' (amber sign, 30 s) or 'error' (red, stays until the next message)."""
         c = AppTheme.COLORS
-        color = {'#000000': c['fg'], '#CC0000': c['error'], '#800000': c['warning_text'],
-                 '#0000CC': c['signed']}.get(color.upper(), color)
-        self.statusBar.setStyleSheet(f"""
-            QStatusBar {{
-                background: {c['statusbar_bg']};
-                border: 1px solid {c['statusbar_border']};
-                font-family: Arial;
-                font-size: 12pt;
-                font-weight: bold;
-                color: {color};
-            }}
-        """)
-        self.statusBar.setToolTip(text)
-        self.statusBar.showMessage(text, timeout)
+        icon_dir = os.path.dirname(os.path.abspath(__file__))
+        size = self.status_text.fontMetrics().height() - 4
+        self.status_icon.clear()
+        if level == 'new':
+            self.status_icon.setPixmap(QPixmap(os.path.join(icon_dir, 'check.png')).scaled(
+                size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        elif level == 'error':
+            self.status_icon.setPixmap(QPixmap(os.path.join(icon_dir, 'warning.png')).scaled(
+                size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        elif level == 'warning':
+            self.status_icon.setText("\u26A0")
+            self.status_icon.setStyleSheet(f"color: {c['filter_on']}; font-weight: bold; border: none;")
+        self.status_icon.setVisible(level != 'info')
+        self.status_text.setStyleSheet(
+            f"color: {c['error'] if level == 'error' else c['fg']}; border: none;")
+        self.status_text.setText(text)
+        self.status_text.setToolTip(text)
+        self.status_timer.stop()
+        timeout = self.STATUS_TIMEOUTS.get(level, 5000)
+        if timeout:
+            self.status_timer.start(timeout)
+
+    def _clear_status(self):
+        self.status_icon.clear()
+        self.status_icon.setVisible(False)
+        self.status_text.clear()
+        self.status_text.setToolTip("")
 
     def _find_kleopatra(self):
         settings = self.load_settings()
@@ -816,17 +839,35 @@ class FileViewerApp(QMainWindow):
         self._update_note_status()
 
     def _create_status_bar(self):
+        c = AppTheme.COLORS
         self.statusBar = QStatusBar()
+        # Quiet: the window's own colours and font, with a thin line above
         self.statusBar.setStyleSheet(f"""
             QStatusBar {{
-                background: {AppTheme.COLORS['statusbar_bg']};
-                border: 1px solid {AppTheme.COLORS['statusbar_border']};
-                font-family: Arial;
-                font-size: 12pt;
-                font-weight: bold;
-                color: {AppTheme.COLORS['fg']};
+                background: {c['background']};
+                border-top: 1px solid {c['statusbar_border']};
+                color: {c['fg']};
             }}
+            QStatusBar::item {{ border: none; }}
         """)
+        self.statusBar.setSizeGripEnabled(False)
+        self.status_icon = QLabel()
+        self.status_icon.setStyleSheet("border: none;")
+        self.statusBar.setContentsMargins(6, 0, 0, 0)  # a little room from the window edge
+        self.status_icon.setVisible(False)
+        self.statusBar.addWidget(self.status_icon)
+        self.status_text = QLabel()
+        self.status_text.setStyleSheet(f"color: {c['fg']}; border: none;")
+        # Long messages are cut off rather than widening the window (hover shows all of it)
+        self.status_text.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.statusBar.addWidget(self.status_text, 1)
+        self.refresh_state_label = QLabel()
+        self.refresh_state_label.setStyleSheet(f"color: {c['muted']}; border: none; padding-right: 6px;")
+        self.statusBar.addPermanentWidget(self.refresh_state_label)
+        self.status_timer = QTimer(self)
+        self.status_timer.setSingleShot(True)
+        self.status_timer.timeout.connect(self._clear_status)
+        self._last_list_update = None
         self.statusBar.setContextMenuPolicy(Qt.CustomContextMenu)
         self.statusBar.customContextMenuRequested.connect(self._create_status_context_menu)
         self.setStatusBar(self.statusBar)
@@ -839,7 +880,7 @@ class FileViewerApp(QMainWindow):
 
     def _copy_status_message(self):
         clipboard = QApplication.clipboard()
-        message = self.statusBar.currentMessage()
+        message = self.status_text.text()
         if message:
             clipboard.setText(message)
             self.show_styled_message("Status message copied to clipboard", 5000, "#000000")
@@ -903,6 +944,8 @@ class FileViewerApp(QMainWindow):
         self.file_treeview.setSortingEnabled(True)
         self._listed_paths = {self.file_treeview.topLevelItem(i).data(0, Qt.UserRole)
                               for i in range(self.file_treeview.topLevelItemCount())}
+        self._last_list_update = datetime.datetime.now()
+        self._update_refresh_state()
         if self.seen.needs_seeding and self._listed_paths:
             # First time: everything already here counts as read; only later arrivals are new
             self.seen.mark_all_seen(self._listed_paths)
@@ -995,9 +1038,9 @@ class FileViewerApp(QMainWindow):
         if len(new_items) == 1:
             item = new_items[0]
             what = item.text(self.COL_SUBJECT) or item.text(self.COL_FILE)
-            self.show_styled_message(f"New message: {what}", 15000, "#000000")
+            self.set_status(f"New message: {what}", 'new')
         elif new_items:
-            self.show_styled_message(f"{len(new_items)} new messages", 15000, "#000000")
+            self.set_status(f"{len(new_items)} new messages", 'new')
 
     # ------------------------------------------------------------------ auto-refresh
     def _setup_folder_watcher(self):
@@ -1005,10 +1048,22 @@ class FileViewerApp(QMainWindow):
         watched = self.folder_watcher.directories()
         if watched:
             self.folder_watcher.removePaths(watched)
-        if not self.load_settings().get('auto_refresh', True):
+        if self.load_settings().get('auto_refresh', True):
+            for directory in self.selected_directories:
+                self._watch_tree(directory)
+        self._update_refresh_state()
+
+    def _update_refresh_state(self):
+        """Right end of the status bar: is auto-refresh on, and when did the list last update."""
+        if not hasattr(self, 'refresh_state_label'):
             return
-        for directory in self.selected_directories:
-            self._watch_tree(directory)
+        auto = self.load_settings().get('auto_refresh', True)
+        checked = f" \u00b7 checked {self._last_list_update:%H:%M}" if self._last_list_update else ""
+        self.refresh_state_label.setText(f"Auto-refresh {'on' if auto else 'off'}{checked}")
+        folders = len(self.folder_watcher.directories())
+        self.refresh_state_label.setToolTip(
+            f"Watching {folders} folders for new messages" if auto
+            else "Auto-refresh is off (Settings). Use Refresh to update the list.")
 
     def _watch_tree(self, top):
         already = set(self.folder_watcher.directories())
@@ -1454,7 +1509,7 @@ class FileViewerApp(QMainWindow):
                 json.dump(settings, file, indent=4)
         except (PermissionError, OSError) as e:
             print(f"Failed to save settings to {settings_file}: {e}")
-            self.show_styled_message(f"Cannot save settings due to permissions issue: {e}", 15000, "#CC0000")
+            self.set_status("Couldn't save settings", 'error')
             self._show_error_dialog("Error", f"Cannot save settings due to permissions issue: {e}")
 
     def reload_directory(self, first_content_view=False):
@@ -1467,7 +1522,6 @@ class FileViewerApp(QMainWindow):
             QTimer.singleShot(200, lambda: self._reselect_file(selected_file_path))
         else:
             self._show_no_message()
-        self.show_styled_message("Directory reloaded successfully", 8000, "#000000")
 
     def _reselect_file(self, file_path, attempts=0):
         """After a rescan, select the message that was selected before (if it's still listed)."""
@@ -1489,8 +1543,10 @@ class FileViewerApp(QMainWindow):
             "Verify file signature with Kleopatra" if self.has_kleopatra else
             "Kleopatra required for signature verification"
         )
-        if has_file and self.has_sig_k2s and not self.has_kleopatra:
-            self.show_styled_message("Kleopatra not found. Select Kleopatra path to verify signatures.", 10000, "#CC0000")
+        if has_file and self.has_sig_k2s and not self.has_kleopatra and not getattr(self, '_kleopatra_warned', False):
+            # Say it once per session, not on every click of a signed message
+            self._kleopatra_warned = True
+            self.set_status("Kleopatra not found: select its path (Verify Sig) to check signatures.", 'warning')
         self.view_form_button.setEnabled(has_file)
         self.save_html_button.setEnabled(has_file)
         self._update_note_status()
@@ -1883,7 +1939,7 @@ class FileViewerApp(QMainWindow):
         selected_item = selected_items[0]
         file_path = selected_item.data(0, Qt.UserRole)
         if not Path(file_path).exists():
-            self.show_styled_message(f"File {file_path} does not exist", 10000, "#CC0000")
+            self.set_status(f"File not found: {Path(file_path).name}", 'error')
             self._show_error_dialog("Error", f"File {file_path} does not exist")
             return
         try:
@@ -2100,7 +2156,7 @@ class FileViewerApp(QMainWindow):
             msg_box.setStandardButtons(QMessageBox.Ok)
             msg_box.exec_()
         except Exception as e:
-            self.show_styled_message(f"Error saving HTML: {e}", 10000, "#CC0000")
+            self.set_status("Couldn't save the HTML file", 'error')
             self._show_error_dialog("Error", f"Failed to save HTML file: {e}")
 
     def verify_signature(self):
@@ -2164,7 +2220,7 @@ class FileViewerApp(QMainWindow):
             self.text_content.insertHtml(self.display_content(content, form_type, self.current_file_path))
             self.text_content.moveCursor(QTextCursor.Start)
         except Exception as e:
-            self.show_styled_message(f"Error reading file {self.current_file_path}: {e}", 15000, "#CC0000")
+            self.set_status(f"Couldn't read {Path(self.current_file_path).name}", 'error')
             self._show_error_dialog("Error", f"Error reading file {self.current_file_path}: {e}")
             self.text_content.clear()
             self.text_content.insertHtml(f"<p style='text-align: center; font-weight: bold; color: {AppTheme.COLORS['error']};'>Unable to decode file: {e}</p>")
@@ -2179,7 +2235,7 @@ class FileViewerApp(QMainWindow):
             form_type = detect_form_type(content, file_path)  # shared with the folder scan
             return form_type, file_date
         except Exception as e:
-            self.show_styled_message(f"Error reading file {file_path}: {e}", 15000, "#CC0000")
+            self.set_status(f"Couldn't read {Path(file_path).name}", 'error')
             self._show_error_dialog("Error", f"Error reading file {file_path}: {e}")
             return 'Unknown', ''
 
@@ -2218,7 +2274,7 @@ class FileViewerApp(QMainWindow):
                 with open(file_path, 'r') as src, open(save_path, 'w') as dst:
                     dst.write(src.read())
             except Exception as e:
-                self.show_styled_message(f"Export error: {e}", 15000, "#CC0000")
+                self.set_status("Export failed", 'error')
                 self._show_error_dialog("Export Error", str(e))
 
     def open_filter_dialog(self):
@@ -2238,7 +2294,7 @@ class FileViewerApp(QMainWindow):
                 self._update_filter_button()
                 self.reload_directory()
         except Exception as e:
-            self.show_styled_message(f"Failed to apply filters: {e}", 15000, "#CC0000")
+            self.set_status("Couldn't apply the filters", 'error')
             self._show_error_dialog("Error", f"Failed to apply filters: {e}")
 
     def clear_filters(self):
