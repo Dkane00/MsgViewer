@@ -14,6 +14,7 @@ class AppTheme:
 
     LIGHT = {
         'primary': '#009900',          # green buttons
+        'button_fg': '#FFFFFF',        # text on the green buttons
         'primary_hover': '#33CC33',
         'primary_border': '#006600',
         'success': '#7DA87B',
@@ -103,7 +104,19 @@ class AppTheme:
     })
 
     COLORS = dict(LIGHT)
-    THEMES = ['Auto', 'Light', 'Dark']
+    THEMES = ['Auto', 'Light', 'Dark', 'Custom']
+
+    # Custom theme: what the user may change. Empty string = use the base theme's colour.
+    # Colours that carry a meaning (priority red, signed blue, StatRep statuses, errors,
+    # saved/unsaved, Filters ON, Delete) are deliberately not in this list.
+    CUSTOM_DEFAULT = {
+        'base': 'Light',      # 'Light' or 'Dark' starting point
+        'accent': '',         # main colour: replaces the green
+        'background': '',     # window background
+        'panel': '',          # panels and the message list
+        'textbox': '',        # message, note and search boxes
+        'text': '',           # normal text
+    }
     current = 'Light'   # the theme actually in use ('Light' or 'Dark')
 
     # ------------------------------------------------------------------ choosing
@@ -138,17 +151,100 @@ class AppTheme:
             return app.palette().color(QPalette.Window).lightness() < 128
         return False
 
+    # ------------------------------------------------------------------ colour maths
     @staticmethod
-    def apply(app, theme='Auto'):
-        """Pick the colour set for 'Auto', 'Light' or 'Dark' and style the whole app with it.
-        Must be called before any window is created."""
+    def _rgb(hex_colour):
+        h = hex_colour.lstrip('#')
+        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+    @staticmethod
+    def _hex(rgb):
+        return '#%02X%02X%02X' % tuple(max(0, min(255, round(v))) for v in rgb)
+
+    @staticmethod
+    def mix(a, b, amount_of_b):
+        """Blend two colours: 0 = all a, 1 = all b."""
+        ra, rb = AppTheme._rgb(a), AppTheme._rgb(b)
+        return AppTheme._hex([x + (y - x) * amount_of_b for x, y in zip(ra, rb)])
+
+    @staticmethod
+    def lighten(colour, amount):
+        """Move a colour towards white (amount > 0) or black (amount < 0), 0..1."""
+        return AppTheme.mix(colour, '#FFFFFF' if amount > 0 else '#000000', abs(amount))
+
+    @staticmethod
+    def luminance(colour):
+        def channel(v):
+            v /= 255
+            return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+        r, g, b = (channel(v) for v in AppTheme._rgb(colour))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    @staticmethod
+    def readable_text_on(colour):
+        """White text on darker and medium colours (like the original green buttons),
+        black text on light ones such as yellow."""
+        return '#FFFFFF' if AppTheme.luminance(colour) < 0.4 else '#000000'
+
+    @staticmethod
+    def custom_colours(custom):
+        """Build a full colour set from the Custom settings: a Light/Dark base, the user's
+        main colour (every shade of it worked out the same way the green ones are), and
+        optional background/text colours. Meaning colours always come from the base."""
+        settings = dict(AppTheme.CUSTOM_DEFAULT, **(custom or {}))
+        dark = settings['base'] == 'Dark'
+        base = AppTheme.DARK if dark else AppTheme.LIGHT
+        c = dict(base)
+        for key, setting in (('background', 'background'), ('container_bg', 'panel'),
+                             ('content_bg', 'textbox')):
+            if settings.get(setting):
+                c[key] = settings[setting]
+        if settings.get('text'):
+            c['fg'] = c['text'] = settings['text']
+        if any(settings.get(k) for k in ('textbox', 'text')):
+            c['muted'] = AppTheme.mix(c['fg'], c['content_bg'], 0.4)
+            c['row_line'] = AppTheme.mix(c['content_bg'], c['fg'], 0.15)
+            c['message_bg'] = AppTheme.mix(c['content_bg'], c['fg'], 0.05)
+
+        accent = settings.get('accent') or base['primary']
+        bg = c['background']
+        c['primary'] = c['label_bg'] = accent
+        c['button_fg'] = AppTheme.readable_text_on(accent)
+        if dark:
+            c['primary_hover'] = AppTheme.lighten(accent, 0.15)
+            c['border'] = c['primary_border'] = AppTheme.lighten(accent, 0.2)
+            c['toggle_bg'] = AppTheme.mix(accent, bg, 0.6)          # dimmed button
+            c['toggle_hover'] = AppTheme.mix(accent, bg, 0.45)
+            c['splitter'] = AppTheme.mix(accent, bg, 0.4)
+            c['tag_on'] = AppTheme.lighten(accent, 0.12)            # brighter button
+            c['tag_on_hover'] = AppTheme.lighten(accent, 0.25)
+        else:
+            c['primary_hover'] = AppTheme.lighten(accent, 0.2)
+            c['border'] = c['primary_border'] = AppTheme.lighten(accent, -0.33)
+            c['toggle_bg'] = AppTheme.mix(accent, '#FFFFFF', 0.9)
+            c['toggle_hover'] = AppTheme.mix(accent, '#FFFFFF', 0.78)
+            c['splitter'] = AppTheme.mix(accent, '#FFFFFF', 0.55)
+            c['tag_on'] = AppTheme.lighten(accent, 0.25)
+            c['tag_on_hover'] = AppTheme.lighten(accent, 0.38)
+        c['splitter_hover'] = c['primary_hover']
+        c['tag_on_fg'] = AppTheme.readable_text_on(c['tag_on'])
+        return c
+
+    @staticmethod
+    def apply(app, theme='Auto', custom=None):
+        """Pick the colour set for 'Auto', 'Light', 'Dark' or 'Custom' and style the whole
+        app with it. Must be called before any window is created."""
         from PyQt5.QtWidgets import QStyleFactory
         if theme not in AppTheme.THEMES:
             theme = 'Auto'
-        dark = AppTheme.system_prefers_dark(app) if theme == 'Auto' else theme == 'Dark'
-        AppTheme.current = 'Dark' if dark else 'Light'
         AppTheme.COLORS.clear()
-        AppTheme.COLORS.update(AppTheme.DARK if dark else AppTheme.LIGHT)
+        if theme == 'Custom':
+            dark = dict(AppTheme.CUSTOM_DEFAULT, **(custom or {}))['base'] == 'Dark'
+            AppTheme.COLORS.update(AppTheme.custom_colours(custom))
+        else:
+            dark = AppTheme.system_prefers_dark(app) if theme == 'Auto' else theme == 'Dark'
+            AppTheme.COLORS.update(AppTheme.DARK if dark else AppTheme.LIGHT)
+        AppTheme.current = 'Dark' if dark else 'Light'
         # Fusion looks the same on Linux, Windows, macOS and the Pi, and follows our palette
         # fully, instead of mixing in pieces of the desktop's own theme.
         if 'Fusion' in QStyleFactory.keys():
@@ -226,7 +322,7 @@ class AppTheme:
         }}
         QPushButton {{
             background-color: {c['primary']};
-            color: white;
+            color: {c['button_fg']};
             font-weight: bold;
             border: 3px solid {c['border']};
             padding: 2px 8px;

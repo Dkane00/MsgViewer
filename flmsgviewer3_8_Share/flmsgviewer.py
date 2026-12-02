@@ -23,6 +23,7 @@ from filter_dialog import FilterDialog
 from file_processor import FileProcessor
 from parser import Parser
 from tag_manager import TagManager
+from custom_theme_dialog import CustomThemeDialog
 import re
 import webbrowser
 
@@ -38,6 +39,15 @@ def saved_theme():
             return json.load(f).get('theme', 'Auto')
     except Exception:
         return 'Auto'
+
+
+def saved_custom_theme():
+    """The Custom theme colours from settings.json (empty = plain Light)."""
+    try:
+        with open(settings_file_path(), 'r', encoding='utf-8') as f:
+            return json.load(f).get('custom_theme', {})
+    except Exception:
+        return {}
 
 
 class OrphanedNotesDialog(QDialog):
@@ -221,6 +231,13 @@ class DirectoriesDialog(QDialog):
         self.theme_combo.setCurrentText(self.settings.get('theme', 'Auto'))
         self.theme_combo.setToolTip("Auto follows your computer's light/dark setting")
         theme_row.addWidget(self.theme_combo)
+        self.custom_theme = dict(self.settings.get('custom_theme', {}))
+        self.customize_button = QPushButton("Customize...")
+        self.customize_button.setToolTip("Choose your own main colour, backgrounds and text colour")
+        self.customize_button.clicked.connect(self.open_custom_theme)
+        self.customize_button.setEnabled(self.theme_combo.currentText() == 'Custom')
+        theme_row.addWidget(self.customize_button)
+        self.theme_combo.currentTextChanged.connect(self._theme_choice_changed)
         theme_row.addStretch()
         theme_layout.addLayout(theme_row)
         theme_hint = QLabel(f"Auto follows your computer's light/dark setting (currently {AppTheme.current}). "
@@ -329,11 +346,22 @@ class DirectoriesDialog(QDialog):
     def get_directories(self):
         return [self.file_list.item(i).text() for i in range(self.file_list.count())]
 
+    def _theme_choice_changed(self, theme):
+        self.customize_button.setEnabled(theme == 'Custom')
+        if theme == 'Custom' and not self.custom_theme:
+            self.open_custom_theme()  # first time: go straight to picking colours
+
+    def open_custom_theme(self):
+        dialog = CustomThemeDialog(self.custom_theme, self)
+        if dialog.exec_():
+            self.custom_theme = dialog.get_custom()
+
     def get_settings(self):
         return {
             'directories': self.get_directories(),
             'html_save_directory': self.html_path.text(),
             'theme': self.theme_combo.currentText(),
+            'custom_theme': self.custom_theme,
         }
 
 class FileViewerApp(QMainWindow):
@@ -527,7 +555,7 @@ class FileViewerApp(QMainWindow):
         button.setStyleSheet(f"""
             QPushButton {{
                 background-color: {color};
-                color: white;
+                color: {AppTheme.COLORS['button_fg']};
                 font-weight: bold;
                 border: 3px solid {AppTheme.COLORS['border']};
                 padding: 2px 4px;
@@ -1019,7 +1047,10 @@ class FileViewerApp(QMainWindow):
             self.update_directory_list()
             self.save_settings(new_settings)
             self.process_directory_files(self.selected_directories)
-            if new_settings['theme'] != old_theme:
+            theme_changed = new_settings['theme'] != old_theme or (
+                new_settings['theme'] == 'Custom'
+                and new_settings['custom_theme'] != settings.get('custom_theme', {}))
+            if theme_changed:
                 reply = QMessageBox.question(
                     self, "Restart to Change Theme",
                     f"The {new_settings['theme']} theme will be used after the viewer restarts.\n\nRestart now?",
@@ -2112,7 +2143,7 @@ class FileViewerApp(QMainWindow):
         active = bool(parts)
         background = AppTheme.COLORS['filter_on'] if active else AppTheme.COLORS['primary']
         hover = AppTheme.COLORS['filter_on_hover'] if active else AppTheme.COLORS['primary_hover']
-        text_colour = 'black' if active else 'white'  # black on amber, white on green like the other buttons
+        text_colour = 'black' if active else AppTheme.COLORS['button_fg']  # black on amber, else like the other buttons
         self.filter_button.setStyleSheet(f"""
             QPushButton {{
                 background-color: {background};
@@ -2143,7 +2174,7 @@ class FileViewerApp(QMainWindow):
 if __name__ == '__main__':
     os.environ['QT_QPA_PLATFORMTHEME'] = os.environ.get('QT_QPA_PLATFORMTHEME', 'gtk')
     app = QApplication(sys.argv)
-    AppTheme.apply(app, saved_theme())  # Auto / Light / Dark
+    AppTheme.apply(app, saved_theme(), saved_custom_theme())  # Auto / Light / Dark / Custom
     ex = FileViewerApp()
     ex.show()
     sys.exit(app.exec_())
