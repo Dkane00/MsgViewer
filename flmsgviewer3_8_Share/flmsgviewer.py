@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import (
     QLabel, QPushButton, QTreeWidget, QTreeWidgetItem,
     QTextEdit, QScrollBar, QFileDialog, QStatusBar,
     QMessageBox, QMenu, QFrame, QCheckBox, QStackedWidget, QComboBox, QDialog,
-    QGroupBox, QLineEdit, QListWidget, QGridLayout, QSplitter, QHeaderView
+    QGroupBox, QLineEdit, QListWidget, QGridLayout, QSplitter, QHeaderView, QScrollArea
 )
 from PyQt5.QtCore import Qt, QTimer, QDate, QByteArray
 from PyQt5.QtGui import QFontMetrics, QPalette, QColor, QIcon, QBrush, QTextCursor
@@ -664,6 +664,7 @@ class FileViewerApp(QMainWindow):
         # Note panel under the message. Its header bar always shows; the tags and note box
         # (the "body") can be hidden with the Show/Hide button so the message gets the space.
         self.note_panel_open = True
+        self.tags_open = False
         self._note_open_sizes = None
         self.note_widget = QWidget()
         self.note_widget.setStyleSheet("QWidget { border: none; }")
@@ -673,6 +674,11 @@ class FileViewerApp(QMainWindow):
         self.note_widget.setLayout(self.note_layout)
 
         note_header = QHBoxLayout()
+        # Tags button: shows/hides the tag tick-boxes. Bright when this message has tags.
+        self.tags_toggle_button = QPushButton()
+        self.tags_toggle_button.setCursor(Qt.PointingHandCursor)
+        self.tags_toggle_button.clicked.connect(lambda: self.set_tags_section_open(not self.tags_open))
+        note_header.addWidget(self.tags_toggle_button)
         self.note_toggle_button = QPushButton()
         self.note_toggle_button.setCursor(Qt.PointingHandCursor)
         self.note_toggle_button.setStyleSheet(f"""
@@ -689,15 +695,30 @@ class FileViewerApp(QMainWindow):
         note_header.addWidget(self.note_status_label, 1)
         self.save_note_button = self.create_styled_button('Save Note', AppTheme.COLORS['primary'])
         self.save_note_button.clicked.connect(self.save_note)
-        self.save_note_button.setToolTip("Save this note and its tags (Ctrl+S)")
+        self.save_note_button.setToolTip("Save the note text (Ctrl+S). Tags save as soon as you tick them.")
         note_header.addWidget(self.save_note_button)
         self.delete_button = QPushButton('Delete Note')
         self.delete_button.setProperty('style', 'danger')
         self.delete_button.setStyleSheet(AppTheme.get_stylesheet())
         self.delete_button.clicked.connect(self.delete_note)
-        self.delete_button.setToolTip("Delete this note and its tags")
+        self.delete_button.setToolTip("Delete the note text (tags are kept)")
         note_header.addWidget(self.delete_button)
         self.note_layout.addLayout(note_header)
+
+        # Tags section: ticking or unticking a tag saves it straight away (no Save needed).
+        self.tags_section = QScrollArea()
+        self.tags_section.setWidgetResizable(True)
+        self.tags_section.setFrameShape(QFrame.NoFrame)
+        self.tags_section.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        tags_inner = QWidget()
+        self.tag_layout = QVBoxLayout(tags_inner)
+        self.tag_layout.setContentsMargins(2, 2, 2, 2)
+        self.tag_layout.setSpacing(2)
+        self.tags_section.setWidget(tags_inner)
+        self.tags_section.setVisible(self.tags_open)
+        self.note_layout.addWidget(self.tags_section)
+        self.tag_checkboxes = {}
+        self._update_tag_checkboxes()
 
         self.note_body = QWidget()
         self.note_body_layout = QVBoxLayout()
@@ -706,11 +727,6 @@ class FileViewerApp(QMainWindow):
         self.note_body.setLayout(self.note_body_layout)
         self.note_layout.addWidget(self.note_body, 1)
 
-        self.tag_checkboxes = {}
-        self.tag_layout = QVBoxLayout()
-        self.tag_layout.setSpacing(2)
-        self._update_tag_checkboxes()
-        self.note_body_layout.addLayout(self.tag_layout)
 
         self.note_text = QTextEdit()
         self.note_text.setAcceptRichText(False)
@@ -855,11 +871,15 @@ class FileViewerApp(QMainWindow):
         self.list_count_label.setText(f"{shown} of {total} messages" if text else f"{total} messages")
 
     def _update_tag_checkboxes(self):
-        """(Re)build the tag tick-boxes in the note panel, keeping any ticks already set."""
+        """(Re)build the tag tick-boxes, keeping any ticks already set."""
         was_checked = {tag for tag, cb in self.tag_checkboxes.items() if cb.isChecked()}
         self._clear_layout(self.tag_layout)
         self.tag_checkboxes = {}
         tags = self.tag_manager.get_tags()
+        if not tags:
+            hint = QLabel("No tags yet. Create them in Filters \u2192 Manage Tags.")
+            hint.setStyleSheet(f"color: {AppTheme.COLORS['muted']}; border: none;")
+            self.tag_layout.addWidget(hint)
         row = None
         for i, tag in enumerate(tags):
             if i % 6 == 0:
@@ -870,11 +890,36 @@ class FileViewerApp(QMainWindow):
             cb = QCheckBox(tag)
             cb.setChecked(tag in was_checked)
             cb.setEnabled(bool(self.current_file_path))
-            cb.clicked.connect(self.mark_note_changed)
+            cb.clicked.connect(lambda checked, t=tag: self._on_tag_clicked(t, checked))
             self.tag_checkboxes[tag] = cb
             row.addWidget(cb)
         if row is not None:
             row.addStretch()
+        # Show up to 3 rows of tags; more than that scrolls inside the section
+        margins = self.tag_layout.contentsMargins()
+        row_heights = [self.tag_layout.itemAt(i).sizeHint().height() for i in range(self.tag_layout.count())]
+        shown = row_heights[:3]
+        height = margins.top() + margins.bottom() + sum(shown) + self.tag_layout.spacing() * max(len(shown) - 1, 0)
+        self.tags_section.setFixedHeight(height)
+        self._update_tags_button()
+        self._fit_note_panel()
+
+    def _on_tag_clicked(self, tag, checked):
+        """Save the message's tags as soon as a tag is ticked or unticked.
+        Only the tags are written; any unsaved typing in the note box is left alone."""
+        if not self.current_file_path:
+            return
+        saved_text, _ = self._read_note_file()
+        tags = [t for t, cb in self.tag_checkboxes.items() if cb.isChecked()]
+        try:
+            self._write_note_file(saved_text, tags)
+        except OSError as e:
+            self.tag_checkboxes[tag].setChecked(not checked)  # put the tick back how it was
+            self.show_styled_message(f"Could not save tag '{tag}': {e}", 15000, "#CC0000")
+            return
+        self.show_styled_message(f"Tag '{tag}' {'added' if checked else 'removed'}", 5000, "#000000")
+        self._update_note_status()
+        self._update_tags_button()
 
     def _clear_layout(self, layout):
         """Remove and delete everything in a layout, including rows nested inside it."""
@@ -903,10 +948,39 @@ class FileViewerApp(QMainWindow):
         tags = [tag for tag, cb in self.tag_checkboxes.items() if cb.isChecked()]
         return content, tags
 
-    def _update_note_status(self):
-        """Steady (non-flashing) note status line and button states."""
+    def _read_note_file(self):
+        """(note text, tags) as saved on disk for the selected message."""
         note_file = self._note_file()
+        if note_file is None or not note_file.exists():
+            return "", []
+        with open(note_file, "r", encoding="utf-8") as f:
+            content = f.read()
+        tags = []
+        tag_section = re.search(r"\[Tags:.*?\]", content)
+        if tag_section:
+            tags = [t.strip() for t in tag_section.group(0)[6:-1].split(",") if t.strip()]
+            content = content.replace(tag_section.group(0), "")
+        return content.strip(), tags
+
+    def _write_note_file(self, text, tags):
+        """Save note text and tags in the existing file format (the text, then a
+        '[Tags: a, b]' line). Removes the file when there's neither."""
+        note_file = self._note_file()
+        if not text and not tags:
+            if note_file.exists():
+                os.remove(note_file)
+            return
+        note_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(note_file, "w", encoding="utf-8") as f:
+            f.write(text)
+            if tags:
+                f.write(f"\n[Tags: {', '.join(tags)}]")
+
+    def _update_note_status(self):
+        """Steady (non-flashing) note status line and button states. Only the note
+        text counts as a note; tags are separate."""
         has_file = self.current_file_path is not None
+        saved_text = self._read_note_file()[0] if has_file else ""
         self.note_text.setEnabled(has_file)
         for cb in self.tag_checkboxes.values():
             cb.setEnabled(has_file)
@@ -914,14 +988,14 @@ class FileViewerApp(QMainWindow):
             text, colour = "Note — select a message", AppTheme.COLORS['muted']
         elif self.note_changed:
             text, colour = "Note — unsaved changes", AppTheme.COLORS['unsaved']
-        elif note_file.exists():
+        elif saved_text:
             text, colour = "Note — saved \u2713", AppTheme.COLORS['saved']
         else:
             text, colour = "Note — none yet", AppTheme.COLORS['muted']
         self.note_status_label.setText(text)
         self.note_status_label.setStyleSheet(f"font-weight: bold; color: {colour}; border: none;")
         self.save_note_button.setEnabled(has_file and self.note_changed)
-        self.delete_button.setEnabled(has_file and (self.note_changed or note_file.exists()))
+        self.delete_button.setEnabled(has_file and (self.note_changed or bool(saved_text)))
 
     def _refresh_note_icon(self):
         """Update the \u2713 note icon on the selected row without rescanning every folder."""
@@ -931,7 +1005,7 @@ class FileViewerApp(QMainWindow):
             item = self.file_treeview.topLevelItem(index)
             if item.data(0, Qt.UserRole) == self.current_file_path:
                 if not item.data(0, Qt.UserRole + 1):  # priority rows keep their warning icon
-                    has_note = note_file is not None and note_file.exists()
+                    has_note = bool(self._read_note_file()[0])  # note text, not just tags
                     item.setIcon(0, QIcon(os.path.join(script_dir, 'check.png')) if has_note else QIcon())
                 break
 
@@ -971,73 +1045,55 @@ class FileViewerApp(QMainWindow):
         self.directory_list.setPlainText('\n'.join(self.selected_directories))
 
     def load_note(self):
-        """Fill the note panel from the saved note file of the selected message."""
+        """Fill the note box and tag ticks from what's saved for the selected message."""
         self._loading_note = True
         try:
-            self.note_text.clear()
-            for cb in self.tag_checkboxes.values():
-                cb.setChecked(False)
-            note_file = self._note_file()
-            if note_file is not None and note_file.exists():
-                with open(note_file, "r", encoding="utf-8") as f:
-                    content = f.read()
-                tags = []
-                tag_section = re.search(r"\[Tags:.*?\]", content)
-                if tag_section:
-                    tags = [t.strip() for t in tag_section.group(0)[6:-1].split(",") if t.strip()]
-                    content = content.replace(tag_section.group(0), "").rstrip()
-                for tag in tags:
-                    if tag in self.tag_checkboxes:
-                        self.tag_checkboxes[tag].setChecked(True)
-                self.note_text.setPlainText(content)
+            text, tags = self._read_note_file()
+            self.note_text.setPlainText(text)
+            for tag, cb in self.tag_checkboxes.items():
+                cb.setChecked(tag in tags)
         finally:
             self._loading_note = False
         self.note_changed = False
         self._update_note_status()
+        self._update_tags_button()
 
     def save_note(self):
+        """Save the note text. (Tags are already saved when they're ticked.)"""
         if not self.current_file_path:
             return
-        note_content, selected_tags = self._current_note()
-        note_file = self._note_file()
-        note_file.parent.mkdir(parents=True, exist_ok=True)
-        if not note_content and not selected_tags:
-            # Saving an empty note removes the note file
-            if note_file.exists():
-                os.remove(note_file)
-                self.show_styled_message("Empty note — note removed", 8000, "#000000")
-            self.note_changed = False
-            self._update_note_status()
-            self._refresh_note_icon()
+        note_content, tags = self._current_note()
+        had_text = bool(self._read_note_file()[0])
+        try:
+            self._write_note_file(note_content, tags)
+        except OSError as e:
+            self.show_styled_message(f"Could not save note: {e}", 15000, "#CC0000")
             return
-        with open(note_file, "w", encoding="utf-8") as f:
-            f.write(note_content)
-            if selected_tags:
-                f.write(f"\n[Tags: {', '.join(selected_tags)}]")
         self.note_changed = False
         self._update_note_status()
         self._refresh_note_icon()
-        try:
-            self.tag_manager.save_tags(selected_tags)
-        except Exception as e:
-            self.show_styled_message(f"Note saved, but tags not updated: {e}", 15000, "#CC0000")
-            return
-        self.show_styled_message("Note saved", 8000, "#000000")
+        if note_content:
+            self.show_styled_message("Note saved", 8000, "#000000")
+        elif had_text:
+            self.show_styled_message("Empty note — note text removed", 8000, "#000000")
 
     def delete_note(self):
+        """Delete the note text. Tags are kept (untick them to remove them)."""
         if not self.current_file_path:
             return
-        note_file = self._note_file()
-        if not note_file.exists():
+        saved_text, _ = self._read_note_file()
+        if not saved_text:
             # Nothing saved yet: just throw away what was typed
             self.load_note()
             return
         reply = QMessageBox.question(
             self, "Delete Note",
-            f"Delete the note and tags for {Path(self.current_file_path).name}?\nThis cannot be undone.",
+            f"Delete the note for {Path(self.current_file_path).name}?\n"
+            "Its tags are kept. This cannot be undone.",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if reply == QMessageBox.Yes:
-            os.remove(note_file)
+            tags = [t for t, cb in self.tag_checkboxes.items() if cb.isChecked()]
+            self._write_note_file("", tags)
             self.load_note()
             self._refresh_note_icon()
             self.show_styled_message("Note deleted", 8000, "#000000")
@@ -1077,20 +1133,66 @@ class FileViewerApp(QMainWindow):
             return
         if not open_panel:
             self._note_open_sizes = self.content_splitter.sizes()  # to come back to the same size
-            self.note_body.hide()
-            self.save_note_button.hide()
-            self.delete_button.hide()
-            self.note_widget.setMaximumHeight(self.note_widget.minimumSizeHint().height())
-            self.content_splitter.handle(1).setEnabled(False)  # nothing to drag while hidden
-        else:
-            self.note_widget.setMaximumHeight(16777215)  # no limit
-            self.note_body.show()
-            self.save_note_button.show()
-            self.delete_button.show()
-            self.content_splitter.handle(1).setEnabled(True)
-            self.content_splitter.setSizes(self._note_open_sizes or [3000, 1000])
         self.note_panel_open = open_panel
+        self.note_body.setVisible(open_panel)
+        self.save_note_button.setVisible(open_panel)
+        self.delete_button.setVisible(open_panel)
+        self._fit_note_panel()
+        if open_panel:
+            self.content_splitter.setSizes(self._note_open_sizes or [3000, 1000])
         self._update_note_toggle_text()
+
+    def set_tags_section_open(self, open_section):
+        """Show or hide the tag tick-boxes (under the Tags / Note buttons)."""
+        self.tags_open = open_section
+        self.tags_section.setVisible(open_section)
+        self._fit_note_panel()
+        self._update_tags_button()
+
+    def _fit_note_panel(self):
+        """While the note box is hidden, the panel is only as tall as the button bar
+        (plus the tags, if shown), so the message keeps the rest of the space."""
+        if not hasattr(self, 'note_body'):
+            return  # still building the window
+        if self.note_panel_open:
+            self.note_widget.setMaximumHeight(16777215)  # no limit
+            self.content_splitter.handle(1).setEnabled(True)
+        else:
+            # Work the height out directly (Qt's own measurement lags behind show/hide)
+            margins = self.note_layout.contentsMargins()
+            bar = max(self.tags_toggle_button.sizeHint().height(),
+                      self.note_toggle_button.sizeHint().height(),
+                      self.note_status_label.sizeHint().height())
+            height = margins.top() + bar + margins.bottom()
+            if self.tags_open:
+                height += self.note_layout.spacing() + self.tags_section.height()
+            self.note_widget.setMaximumHeight(height)
+            self.content_splitter.handle(1).setEnabled(False)  # nothing to drag while hidden
+
+    def _update_tags_button(self):
+        """Tags button: brighter green with a count when this message has tags, dim when not."""
+        if not hasattr(self, 'tags_toggle_button'):
+            return
+        c = AppTheme.COLORS
+        applied = [tag for tag, cb in self.tag_checkboxes.items() if cb.isChecked()] if self.current_file_path else []
+        arrow = "\u25BE" if self.tags_open else "\u25B8"
+        self.tags_toggle_button.setText(f"{arrow} Tags ({len(applied)})" if applied else f"{arrow} Tags")
+        if applied:  # same green family as the other buttons, just brighter
+            bg, fg, hover, border = c['tag_on'], c['tag_on_fg'], c['tag_on_hover'], c['border']
+        else:
+            bg, fg, hover, border = c['toggle_bg'], c['muted'], c['toggle_hover'], c['border']
+        self.tags_toggle_button.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {bg}; color: {fg}; font-weight: bold;
+                border: 1px solid {border}; border-radius: 3px;
+                padding: 2px 8px; min-width: 80px;
+            }}
+            QPushButton:hover {{ background-color: {hover}; }}
+        """)
+        action = "Hide" if self.tags_open else "Show"
+        self.tags_toggle_button.setToolTip(
+            (f"Tags on this message: {', '.join(applied)}\n" if applied else "No tags on this message\n")
+            + f"Click to {action.lower()} the tag tick-boxes")
 
     def _update_note_toggle_text(self):
         if self.note_panel_open:
@@ -1109,6 +1211,7 @@ class FileViewerApp(QMainWindow):
             'window_geometry': to_text(self.saveGeometry()),
             'splitter_state': to_text(self.splitter.saveState()),
             'note_panel_open': self.note_panel_open,
+            'tags_open': self.tags_open,
             # size of message vs note while the note is open (even if it's hidden right now)
             'note_split_sizes': self.content_splitter.sizes() if self.note_panel_open else self._note_open_sizes,
             'list_header_state': to_text(self.file_treeview.header().saveState()),
@@ -1127,6 +1230,7 @@ class FileViewerApp(QMainWindow):
             self._note_open_sizes = sizes
             def apply_note_layout():
                 self.content_splitter.setSizes(sizes)
+                self.set_tags_section_open(settings.get('tags_open', False))
                 self.set_note_panel_open(settings.get('note_panel_open', True))
             QTimer.singleShot(0, apply_note_layout)
             if settings.get('list_header_state'):
@@ -1246,7 +1350,15 @@ class FileViewerApp(QMainWindow):
 
     def process_directory_files(self, directories, form_type=None, show_only_highlighted=False):
         if hasattr(self, 'processor') and self.processor.isRunning():
-            self.processor.terminate()
+            # Stop the scan that's still running and ignore its results. (Force-killing the
+            # thread with terminate() could freeze the whole app.)
+            old = self.processor
+            old.cancel()
+            try:
+                old.file_found.disconnect()
+            except TypeError:
+                pass
+            old.wait(5000)
         self.processor = FileProcessor(
             directories, 
             form_type or self.form_type, 

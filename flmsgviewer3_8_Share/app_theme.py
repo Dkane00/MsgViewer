@@ -44,6 +44,9 @@ class AppTheme:
         'splitter_hover': '#33CC33',
         'toggle_bg': '#E8F5E8',        # Show/Hide Note button
         'toggle_hover': '#C8E6C8',
+        'tag_on': '#3DBE3D',           # Tags button when the message has tags (brighter green)
+        'tag_on_hover': '#5CD65C',
+        'tag_on_fg': '#000000',
         'disabled_bg': '#CCCCCC',
         'disabled_fg': '#666666',
         'row_line': '#E0E0E0',
@@ -85,6 +88,9 @@ class AppTheme:
         'splitter_hover': '#4CAF50',
         'toggle_bg': '#2F4F2F',
         'toggle_hover': '#3B6B3B',
+        'tag_on': '#2E9E2E',
+        'tag_on_hover': '#3DB83D',
+        'tag_on_fg': '#FFFFFF',
         'disabled_bg': '#4A4A4A',
         'disabled_fg': '#9A9A9A',
         'row_line': '#3A3A3A',

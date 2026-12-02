@@ -17,10 +17,23 @@ class FileProcessor(QThread):
         self.tag_manager = tag_manager
         self.show_only_sig_k2s = show_only_sig_k2s
         self.files = []
+        self._cancelled = False
+
+    def cancel(self):
+        """Ask a running scan to stop at the next file (safe, unlike QThread.terminate)."""
+        self._cancelled = True
 
     def _has_note(self, file_path):
+        """True if the message has note text. A note file holding only tags doesn't count."""
         note_path = Path(self.tag_manager.notes_dir) / f"{Path(file_path).stem}_note.txt"
-        return note_path.exists()
+        if not note_path.exists():
+            return False
+        try:
+            with open(note_path, 'r', encoding='utf-8') as f:
+                content = f.read()
+        except OSError:
+            return True
+        return bool(re.sub(r"\[Tags:.*?\]", "", content).strip())
 
     def _has_signature_block(self, content):
         """Check if content contains a PGP signature block."""
@@ -37,6 +50,8 @@ class FileProcessor(QThread):
                 print(f"Error: Directory does not exist: {directory}")
                 continue
             for file_path in dir_path.rglob('*'):
+                if self._cancelled:
+                    return
                 if file_path.suffix.lower() not in supported_exts:
                     continue
                 try:
@@ -85,6 +100,8 @@ class FileProcessor(QThread):
                 except Exception as e:
                     print(f"Error processing {file_path}: {e}")
                     continue
+        if self._cancelled:
+            return
         self.files.sort(key=lambda x: Path(x[3]).stat().st_mtime, reverse=True)
         print(f"Processed {len(self.files)} files, show_only_highlighted={self.show_only_highlighted}, show_only_sig_k2s={self.show_only_sig_k2s}")
         self.file_found.emit()
