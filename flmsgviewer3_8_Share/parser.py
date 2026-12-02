@@ -209,7 +209,7 @@ class Parser:
             .status-red { color: #FF0000; font-weight: bold; }
             .status-gray { color: #808080; font-weight: bold; }
         </style>
-        <table class="field-table">
+        <table class="field-table" width="100%">
         """
         items = list(parsed_dict.items())
         last_index = len(items) - 1
@@ -252,7 +252,7 @@ class Parser:
             }
         </style>
         <div class="section-header">Message Details</div>
-        <table class="field-table">
+        <table class="field-table" width="100%">
         """
         items = list(parsed_dict.items())
         last_index = len(items) - 1
@@ -270,13 +270,15 @@ class Parser:
     def _render_field_cell(item, statrep_fields=None):
         title, value = item
         cell_content = Parser._render_field_cell_content(title, value, statrep_fields)
-        return f"<td>{cell_content}</td>"
+        # Half the width each, so a long value wraps instead of running into the next column
+        return f"<td width='50%' style='padding-right: 12px;'>{cell_content}</td>"
 
     @staticmethod
     def _render_b2s_field_cell(item):
         title, value = item
         cell_content = Parser._render_b2s_field_cell_content(title, value)
-        return f"<td>{cell_content}</td>"
+        # Half the width each, so a long value wraps instead of running into the next column
+        return f"<td width='50%' style='padding-right: 12px;'>{cell_content}</td>"
 
     @staticmethod
     def _render_field_cell_content(title, value, statrep_fields=None):
