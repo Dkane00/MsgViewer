@@ -1,4 +1,4 @@
-from PyQt5.QtWidgets import QDialog, QVBoxLayout, QGroupBox, QCheckBox, QHBoxLayout, QPushButton, QScrollArea, QWidget, QGridLayout, QDateEdit, QLabel, QMessageBox
+from PyQt5.QtWidgets import QDialog, QVBoxLayout, QGroupBox, QCheckBox, QHBoxLayout, QPushButton, QScrollArea, QWidget, QGridLayout, QDateEdit, QLabel, QMessageBox, QComboBox
 from PyQt5.QtCore import Qt, QDate
 from app_theme import AppTheme
 from tag_manager import TagManager
@@ -12,18 +12,16 @@ class FilterDialog(QDialog):
         self.form_types = [
             'SitRep', 'AmRRON Blank', 'B2s Blank', 'StatRep', 'SpotRep',
             'ICS 213 Form', 'K2s Form', 'ICS 25a Form', 'ICS 309 Form',
-            'W2s Form', 'S2s Form', 'HTML Form', 'Sig Files'
+            'W2s Form', 'S2s Form', 'HTML Form'
         ]
         self.date_ranges = ['Last 24 Hours', 'Last 3 Days', 'Last 7 Days', 'Last 30 Days']
+        self.CUSTOM_RANGE = 'Custom range'
         self.selected_forms = parent.form_type if hasattr(parent, 'form_type') and isinstance(parent.form_type, list) else []
         self.selected_date = parent.date_range if hasattr(parent, 'date_range') else None
         self.show_only_highlighted = parent.show_only_highlighted if hasattr(parent, 'show_only_highlighted') else False
         self.show_only_sig_k2s = parent.show_only_sig_k2s if hasattr(parent, 'show_only_sig_k2s') else False
+        self.show_only_with_note = getattr(parent, 'show_only_with_note', False)
         self.selected_tags = parent.selected_tags if hasattr(parent, 'selected_tags') else []
-        # True once a custom From/To range is in use (picking dates, or one already applied).
-        # Before, a custom range only counted if a date differed from today, so
-        # "today to today" was ignored.
-        self.custom_date_chosen = isinstance(self.selected_date, tuple)
         self.initUI()
 
     def initUI(self):
@@ -45,45 +43,73 @@ class FilterDialog(QDialog):
         form_group.setLayout(form_layout)
         layout.addWidget(form_group)
 
-        date_group = QGroupBox("Date Range")
+        # Show only: switches that aren't form types (they used to be mixed in with them)
+        show_group = QGroupBox("Show Only")
+        show_layout = QGridLayout()
+        show_layout.setSpacing(5)
+        self.sig_checkbox = QCheckBox("Sig Files (PGP signed)")
+        self.sig_checkbox.setToolTip("Only messages with a PGP signature (blue in the list)")
+        self.highlight_checkbox = QCheckBox("Priority Files")
+        self.highlight_checkbox.setToolTip("Only priority / critical messages (red in the list)")
+        self.note_checkbox = QCheckBox("Has Note")
+        self.note_checkbox.setToolTip("Only messages you've written a note on (\u2713 in the list)")
+        show_layout.addWidget(self.sig_checkbox, 0, 0)
+        show_layout.addWidget(self.highlight_checkbox, 0, 1)
+        show_layout.addWidget(self.note_checkbox, 1, 0)
+        show_group.setLayout(show_layout)
+        layout.addWidget(show_group)
+
+        date_group = QGroupBox("Date Range (date received)")
         date_main_layout = QVBoxLayout()
-        predefined_layout = QGridLayout()
-        predefined_layout.setSpacing(5)
-        self.date_checkboxes = {}
-        for i, date in enumerate(self.date_ranges):
-            cb = QCheckBox(date)
-            cb.toggled.connect(lambda checked, d=date: self._handle_date_checkbox(checked, d))
-            self.date_checkboxes[date] = cb
-            col = 0 if i < 2 else 1
-            row = i if i < 2 else i - 2
-            predefined_layout.addWidget(cb, row, col)
-        date_main_layout.addLayout(predefined_layout)
+        # [x] Filter by date   [ Last 7 Days  v ]
+        date_row = QHBoxLayout()
+        self.date_filter_checkbox = QCheckBox("Filter by date")
+        self.date_filter_checkbox.setToolTip("Turn the date filter on or off (your choice in the list is kept)")
+        self.date_filter_checkbox.toggled.connect(self._update_date_controls)
+        date_row.addWidget(self.date_filter_checkbox)
+        self.date_combo = QComboBox()
+        self.date_combo.addItems(self.date_ranges + [self.CUSTOM_RANGE])
+        self.date_combo.setToolTip("Choosing a range turns the date filter on")
+        # 'activated' = the user picked an item (even the one already showing)
+        self.date_combo.activated.connect(self._date_choice_picked)
+        date_row.addWidget(self.date_combo, 1)
+        date_main_layout.addLayout(date_row)
+        # From / To: only used for "Custom range"
         custom_layout = QHBoxLayout()
-        custom_layout.addWidget(QLabel("From:"))
+        self.from_label = QLabel("From:")
+        custom_layout.addWidget(self.from_label)
         self.from_date = QDateEdit()
         self.from_date.setDate(QDate.currentDate())
         self.from_date.setCalendarPopup(True)
-        self.from_date.dateChanged.connect(self._handle_custom_date)
         custom_layout.addWidget(self.from_date)
-        custom_layout.addWidget(QLabel("To:"))
+        self.to_label = QLabel("To:")
+        custom_layout.addWidget(self.to_label)
         self.to_date = QDateEdit()
         self.to_date.setDate(QDate.currentDate())
         self.to_date.setCalendarPopup(True)
-        self.to_date.dateChanged.connect(self._handle_custom_date)
         custom_layout.addWidget(self.to_date)
-        # Picking a date counts as choosing a custom range even if it's the date already
-        # shown (e.g. today to today), which doesn't fire dateChanged
         for edit in (self.from_date, self.to_date):
-            edit.calendarWidget().clicked.connect(self._handle_custom_date)
+            edit.dateChanged.connect(self._custom_date_edited)
+            edit.calendarWidget().clicked.connect(self._custom_date_edited)
         date_main_layout.addLayout(custom_layout)
         date_group.setLayout(date_main_layout)
         layout.addWidget(date_group)
 
         tag_group = QGroupBox("Tags")
         tag_main_layout = QVBoxLayout()
+        tag_buttons = QHBoxLayout()
         manage_tags_btn = QPushButton("Manage Tags")
         manage_tags_btn.clicked.connect(self.open_manage_tags)
-        tag_main_layout.addWidget(manage_tags_btn)
+        tag_buttons.addWidget(manage_tags_btn, 1)
+        all_tags_btn = QPushButton("All")
+        all_tags_btn.setToolTip("Tick every tag")
+        all_tags_btn.clicked.connect(lambda: self._set_all_tags(True))
+        tag_buttons.addWidget(all_tags_btn)
+        no_tags_btn = QPushButton("None")
+        no_tags_btn.setToolTip("Untick every tag")
+        no_tags_btn.clicked.connect(lambda: self._set_all_tags(False))
+        tag_buttons.addWidget(no_tags_btn)
+        tag_main_layout.addLayout(tag_buttons)
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
         scroll_widget = QWidget()
@@ -94,9 +120,6 @@ class FilterDialog(QDialog):
         scroll_widget.setLayout(self.tag_layout)
         scroll_area.setWidget(scroll_widget)
         tag_main_layout.addWidget(scroll_area)
-        self.highlight_checkbox = QCheckBox("Show Priority Files")
-        self.highlight_checkbox.setChecked(self.show_only_highlighted)
-        tag_main_layout.addWidget(self.highlight_checkbox)
         tag_group.setLayout(tag_main_layout)
         layout.addWidget(tag_group)
 
@@ -115,44 +138,57 @@ class FilterDialog(QDialog):
         self._set_initial_selections()
         self.setLayout(layout)
 
-    def _handle_date_checkbox(self, checked, date):
-        if checked:
-            for d, cb in self.date_checkboxes.items():
-                if d != date:
-                    cb.setChecked(False)
-            self.from_date.blockSignals(True)
-            self.to_date.blockSignals(True)
-            self.from_date.setDate(QDate.currentDate())
-            self.to_date.setDate(QDate.currentDate())
-            self.from_date.blockSignals(False)
-            self.to_date.blockSignals(False)
-            self.custom_date_chosen = False
+    def _date_choice_picked(self, index=None):
+        """Picking anything from the date list turns the date filter on."""
+        self.date_filter_checkbox.setChecked(True)
+        self._update_date_controls()
 
-    def _handle_custom_date(self):
-        for cb in self.date_checkboxes.values():
-            cb.setChecked(False)
-        self.custom_date_chosen = True
+    def _custom_date_edited(self, *args):
+        """Changing a From/To date (only possible for Custom range) turns the filter on."""
+        if self.date_combo.currentText() == self.CUSTOM_RANGE:
+            self.date_filter_checkbox.setChecked(True)
+
+    def _update_date_controls(self, *args):
+        """From/To can only be changed when 'Custom range' is chosen."""
+        custom = self.date_combo.currentText() == self.CUSTOM_RANGE
+        for widget in (self.from_label, self.from_date, self.to_label, self.to_date):
+            widget.setEnabled(custom)
 
     def _set_initial_selections(self):
         for form in self.form_types:
-            self.form_checkboxes[form].setChecked(form in self.selected_forms or (form == 'Sig Files' and self.show_only_sig_k2s))
-        if isinstance(self.selected_date, str) and self.selected_date in self.date_checkboxes:
-            self.date_checkboxes[self.selected_date].setChecked(True)
+            self.form_checkboxes[form].setChecked(form in self.selected_forms)
+        self.sig_checkbox.setChecked(self.show_only_sig_k2s)
+        self.note_checkbox.setChecked(self.show_only_with_note)
+        self.date_filter_checkbox.blockSignals(True)
+        if isinstance(self.selected_date, str) and self.selected_date in self.date_ranges:
+            self.date_combo.setCurrentText(self.selected_date)
+            self.date_filter_checkbox.setChecked(True)
         elif isinstance(self.selected_date, tuple) and len(self.selected_date) == 2:
+            self.date_combo.setCurrentText(self.CUSTOM_RANGE)
             from_date, to_date = self.selected_date
             self.from_date.setDate(from_date)
             self.to_date.setDate(to_date)
+            self.date_filter_checkbox.setChecked(True)
+        else:
+            self.date_filter_checkbox.setChecked(False)
+        self.date_filter_checkbox.blockSignals(False)
+        self._update_date_controls()
         self.highlight_checkbox.setChecked(self.show_only_highlighted)
 
     def accept(self):
         """Apply, unless the custom range is backwards (From after To)."""
-        no_preset = not any(cb.isChecked() for cb in self.date_checkboxes.values())
-        if no_preset and self.custom_date_chosen and self.from_date.date() > self.to_date.date():
+        custom_on = (self.date_filter_checkbox.isChecked()
+                     and self.date_combo.currentText() == self.CUSTOM_RANGE)
+        if custom_on and self.from_date.date() > self.to_date.date():
             QMessageBox.warning(
                 self, "Date Range",
                 "The From date is after the To date.\nPlease fix the dates (or click Clear All).")
             return
         super().accept()
+
+    def _set_all_tags(self, checked):
+        for cb in self.tag_checkboxes.values():
+            cb.setChecked(checked)
 
     def open_manage_tags(self):
         dialog = ManageTagsDialog(self.tag_manager, self)
@@ -181,27 +217,32 @@ class FilterDialog(QDialog):
             cb.setChecked(False)
         self.selected_forms = []
         self.show_only_sig_k2s = False
-        for cb in self.date_checkboxes.values():
-            cb.setChecked(False)
-        self.from_date.blockSignals(True)
-        self.to_date.blockSignals(True)
-        self.from_date.setDate(QDate.currentDate())
-        self.to_date.setDate(QDate.currentDate())
-        self.from_date.blockSignals(False)
-        self.to_date.blockSignals(False)
-        self.custom_date_chosen = False
+        for edit in (self.from_date, self.to_date):
+            edit.blockSignals(True)
+            edit.setDate(QDate.currentDate())
+            edit.blockSignals(False)
+        self.date_combo.setCurrentIndex(0)
+        self.date_filter_checkbox.setChecked(False)
+        self._update_date_controls()
         self.selected_date = None
         for cb in self.tag_checkboxes.values():
             cb.setChecked(False)
         self.selected_tags = []
         self.highlight_checkbox.setChecked(False)
         self.show_only_highlighted = False
+        self.sig_checkbox.setChecked(False)
+        self.note_checkbox.setChecked(False)
+        self.show_only_with_note = False
 
     def get_selections(self):
-        selected_forms = [form for form, cb in self.form_checkboxes.items() if cb.isChecked() and form != 'Sig Files']
-        show_only_sig_k2s = self.form_checkboxes['Sig Files'].isChecked()
-        selected_date = next((d for d, cb in self.date_checkboxes.items() if cb.isChecked()), None)
-        if selected_date is None and self.custom_date_chosen:
-            selected_date = (self.from_date.date(), self.to_date.date())
+        selected_forms = [form for form, cb in self.form_checkboxes.items() if cb.isChecked()]
+        show_only_sig_k2s = self.sig_checkbox.isChecked()
+        selected_date = None
+        if self.date_filter_checkbox.isChecked():
+            if self.date_combo.currentText() == self.CUSTOM_RANGE:
+                selected_date = (self.from_date.date(), self.to_date.date())
+            else:
+                selected_date = self.date_combo.currentText()
         selected_tags = [tag for tag, cb in self.tag_checkboxes.items() if cb.isChecked()]
-        return selected_forms, selected_date, self.highlight_checkbox.isChecked(), selected_tags, show_only_sig_k2s
+        return (selected_forms, selected_date, self.highlight_checkbox.isChecked(), selected_tags,
+                show_only_sig_k2s, self.note_checkbox.isChecked())

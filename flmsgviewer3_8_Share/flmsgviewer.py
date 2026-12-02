@@ -389,6 +389,7 @@ class FileViewerApp(QMainWindow):
         self.date_range = None
         self.show_only_highlighted = False
         self.show_only_sig_k2s = False
+        self.show_only_with_note = False
         self.selected_tags = []
         self.current_file_path = None
         self.has_sig_k2s = False
@@ -1421,7 +1422,8 @@ class FileViewerApp(QMainWindow):
             show_only_highlighted or self.show_only_highlighted,
             self.selected_tags, 
             self.tag_manager,
-            show_only_sig_k2s=self.show_only_sig_k2s
+            show_only_sig_k2s=self.show_only_sig_k2s,
+            show_only_with_note=self.show_only_with_note
         )
         self.processor.file_found.connect(self._update_treeview)
         self.processor.start()
@@ -2113,12 +2115,14 @@ class FileViewerApp(QMainWindow):
             result = dialog.exec_()
             self._update_tag_checkboxes()  # tags may have been added/renamed in Manage Tags
             if result == QDialog.Accepted:
-                selected_forms, selected_date, show_only_highlighted, selected_tags, show_only_sig_k2s = dialog.get_selections()
+                (selected_forms, selected_date, show_only_highlighted, selected_tags,
+                 show_only_sig_k2s, show_only_with_note) = dialog.get_selections()
                 self.form_type = selected_forms
                 self.date_range = selected_date
                 self.show_only_highlighted = show_only_highlighted
                 self.selected_tags = selected_tags
                 self.show_only_sig_k2s = show_only_sig_k2s
+                self.show_only_with_note = show_only_with_note
                 self._update_filter_button()
                 self.reload_directory()
         except Exception as e:
@@ -2131,6 +2135,7 @@ class FileViewerApp(QMainWindow):
         self.show_only_highlighted = False
         self.selected_tags = []
         self.show_only_sig_k2s = False
+        self.show_only_with_note = False
         self._update_filter_button()
         self.reload_directory()
 
@@ -2147,6 +2152,8 @@ class FileViewerApp(QMainWindow):
             parts.append(f"{self.date_range[0].toString('yyyy-MM-dd')} to {self.date_range[1].toString('yyyy-MM-dd')}")
         if self.show_only_highlighted:
             parts.append("Priority files only")
+        if self.show_only_with_note:
+            parts.append("Messages with a note only")
         if self.selected_tags:
             parts.append("Tags: " + ", ".join(self.selected_tags))
         active = bool(parts)

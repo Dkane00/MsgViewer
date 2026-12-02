@@ -8,7 +8,8 @@ from form_types import detect_form_type, precedence_label, FORMS_WITH_PRECEDENCE
 class FileProcessor(QThread):
     file_found = pyqtSignal()
 
-    def __init__(self, directories, form_type, date_range, show_only_highlighted, selected_tags, tag_manager, show_only_sig_k2s=False):
+    def __init__(self, directories, form_type, date_range, show_only_highlighted, selected_tags, tag_manager, show_only_sig_k2s=False,
+                 show_only_with_note=False):
         super().__init__()
         self.directories = directories
         self.form_type = form_type
@@ -17,6 +18,7 @@ class FileProcessor(QThread):
         self.selected_tags = selected_tags
         self.tag_manager = tag_manager
         self.show_only_sig_k2s = show_only_sig_k2s
+        self.show_only_with_note = show_only_with_note
         self.files = []
         self._cancelled = False
 
@@ -87,6 +89,8 @@ class FileProcessor(QThread):
                                 continue
                         file_date_str = file_date.strftime('%Y-%m-%d %H:%M:%S')
                         has_note = self._has_note(file_path)
+                        if self.show_only_with_note and not has_note:
+                            continue
                         self.files.append([
                             file_path.name,
                             form_type,
