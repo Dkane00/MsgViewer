@@ -44,6 +44,10 @@ class AppTheme:
         QPushButton[style="danger"]:hover {{
             background-color: #D1605A;
         }}
+        QPushButton:disabled, QPushButton[style="danger"]:disabled {{
+            background-color: #cccccc;
+            color: #666666;
+        }}
         QCheckBox {{
             background-color: {AppTheme.COLORS['highlight']};
             color: {AppTheme.COLORS['text']};
