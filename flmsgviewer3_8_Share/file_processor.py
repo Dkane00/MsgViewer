@@ -3,6 +3,7 @@ import re
 from PyQt5.QtCore import QThread, pyqtSignal, QDate
 from pathlib import Path
 import datetime
+from form_types import detect_form_type, precedence_label, FORMS_WITH_PRECEDENCE
 
 class FileProcessor(QThread):
     file_found = pyqtSignal()
@@ -133,24 +134,7 @@ class FileProcessor(QThread):
             return None
 
     def _determine_form_type(self, content, file_path):
-        if "blank_form_v5." in content.lower():
-            return "AmRRON Blank"
-        elif "sitrep_v5." in content.lower():
-            return "SitRep"
-        elif "statrep_v5.1" in content.lower():
-            return "StatRep"
-        else:
-            extension_map = {
-                '.213': 'ICS 213 Form',
-                '.k2s': 'K2s Form',
-                '.25a': 'ICS 25a Form',
-                '.309': 'ICS 309 Form',
-                '.w2s': 'W2s Form',
-                '.s2s': 'S2s Form',
-                '.html': 'HTML Form'
-            }
-            suffix = Path(file_path).suffix.lower()
-            return extension_map.get(suffix, 'Unknown')
+        return detect_form_type(content, file_path)  # shared with the message display
 
     @staticmethod
     def _line_fields(content):
@@ -190,6 +174,12 @@ class FileProcessor(QThread):
                     text = self._snippet(f.get('L10', ''))
                     summary.update({'from': f.get('L02', ''), 'dtg': f.get('L07', ''),
                                     'subject': ' \u2014 '.join(v for v in (place, text) if v)})
+                elif form_type == 'SpotRep':
+                    # Subject = what was seen (Activity), with the location if there's room
+                    activity = self._snippet(f.get('L06', ''), 60)
+                    location = self._snippet(f.get('L07', ''), 40)
+                    summary.update({'from': f.get('L02', ''), 'dtg': f.get('L04', ''),
+                                    'subject': ' \u2014 '.join(v for v in (activity, location) if v)})
                 elif form_type == 'StatRep':
                     place = ' '.join(v for v in (f.get('L04', ''), f.get('L05', '')) if v)
                     text = self._snippet(f.get('L18', ''))
@@ -209,14 +199,7 @@ class FileProcessor(QThread):
         return summary
 
     def _extract_prec_label(self, content):
-        prec_match = re.search(r'L03\s*,?\s*([RPIF])', content, re.IGNORECASE)
-        prec_code = prec_match.group(1) if prec_match else 'R'
-        return {
-            'R': 'Routine',
-            'P': 'Priority',
-            'I': 'Immediate',
-            'F': 'Flash'
-        }.get(prec_code.upper(), 'Unknown')
+        return precedence_label(content)
 
     def _extract_map_pin_label(self, content):
         map_pin_match = re.search(r'L06\s*,?\s*([GYRU])', content, re.IGNORECASE)
@@ -232,6 +215,6 @@ class FileProcessor(QThread):
         is_critical = False
         if form_type == 'StatRep' and map_pin_label not in ['Green', 'G', '']:
             is_critical = True
-        elif form_type in ['AmRRON Blank', 'B2s Blank', 'SitRep'] and prec_label not in ['Routine', 'R', '']:
+        elif form_type in FORMS_WITH_PRECEDENCE and prec_label not in ['Routine', 'R', '']:
             is_critical = True
         return is_critical

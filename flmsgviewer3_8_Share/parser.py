@@ -95,6 +95,7 @@ class Parser:
         }
         mappings = {
             'Scope': {
+                'L': 'My Location',     # StatRep 5.00 only
                 'C': 'My Community',
                 'N': 'My County',
                 'R': 'My Region',
@@ -124,6 +125,35 @@ class Parser:
             parsed_dict['Remarks or Narrative'] = parsed_dict['Remarks or Narrative'].replace('\\n\\n', '<br><br>').replace('\\n', '<br>')
         print(f"Passing statrep_fields to format: {statrep_fields}")
         return Parser.format_fields_in_two_columns(parsed_dict, 'Remarks or Narrative', statrep_fields)
+
+    @staticmethod
+    def parse_spotrep_content(content):
+        """AmRRON SpotRep 5.00 (a SALUTE-style spot report)."""
+        field_titles = {
+            'L01': 'To',
+            'L02': 'From',
+            'L03': 'Prec',
+            'L04': 'DTG',
+            'L05': 'Size',
+            'L06': 'Activity',
+            'L07': 'Location',
+            'L08': 'Unit',
+            'L09': 'Time',
+            'L10': 'Equipment',
+            'L11': 'Narrative/Comments'
+        }
+        prec_mapping = {
+            'R': 'Routine',
+            'P': 'Priority',
+            'O': 'Immediate',
+            'Z': 'Flash'
+        }
+        parsed_dict = Parser.parse_form_fields(content, field_titles, {'Prec': prec_mapping})
+        # Replace literal \n and \n\n with <br> in the long text fields
+        for field in ('Activity', 'Location', 'Equipment', 'Narrative/Comments'):
+            if field in parsed_dict:
+                parsed_dict[field] = parsed_dict[field].replace('\\n\\n', '<br><br>').replace('\\n', '<br>')
+        return Parser.format_fields_in_two_columns(parsed_dict, 'Narrative/Comments')
 
     @staticmethod
     def parse_b2s_form_content(content):
@@ -156,6 +186,8 @@ class Parser:
             for key, title in field_mapping.items():
                 if line.startswith(key):
                     value = line[len(key):].strip().strip(',')
+                    # Show <, > and & as typed (otherwise they're read as formatting and vanish)
+                    value = value.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
                     if value_mappings and title in value_mappings:
                         original = value
                         value = value_mappings[title].get(value, value)
