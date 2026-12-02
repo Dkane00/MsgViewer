@@ -13,9 +13,9 @@ from PyQt5.QtWidgets import (
     QLabel, QPushButton, QTreeWidget, QTreeWidgetItem,
     QTextEdit, QScrollBar, QFileDialog, QStatusBar,
     QMessageBox, QMenu, QFrame, QCheckBox, QStackedWidget, QComboBox, QDialog,
-    QGroupBox, QLineEdit, QListWidget, QGridLayout
+    QGroupBox, QLineEdit, QListWidget, QGridLayout, QSplitter, QHeaderView
 )
-from PyQt5.QtCore import Qt, QTimer, QDate
+from PyQt5.QtCore import Qt, QTimer, QDate, QByteArray
 from PyQt5.QtGui import QFontMetrics, QPalette, QColor, QIcon, QBrush, QTextCursor
 from app_theme import AppTheme
 from note_dialog import NoteDialog
@@ -301,6 +301,10 @@ class DirectoriesDialog(QDialog):
         }
 
 class FileViewerApp(QMainWindow):
+    # Columns of the message list. The file path is stored on column 0 (Qt.UserRole).
+    COL_RECEIVED, COL_FROM, COL_SUBJECT, COL_DTG, COL_PREC, COL_FORM, COL_FILE = range(7)
+    LIST_HEADERS = ['Received', 'From', 'Subject', 'DTG', 'Prec / Pin', 'Form Type', 'Filename']
+
     def __init__(self):
         super().__init__()
         self.selected_directories = []
@@ -414,7 +418,7 @@ class FileViewerApp(QMainWindow):
         return False
 
     def initUI(self):
-        self.setGeometry(100, 100, 600, 600)
+        self.setGeometry(100, 100, 1000, 750)  # first-run size; later runs restore the saved size
         self.setWindowTitle("Flmsg Viewer v3.8.0 by KD9DSS")
         try:
             self.setWindowIcon(QIcon('app_icon.png'))
@@ -438,14 +442,24 @@ class FileViewerApp(QMainWindow):
         self.central_widget.setLayout(self.layout)
         self._create_control_buttons()
         self._create_directory_display()
+        # The message list and the message view share a draggable divider (splitter)
+        self.splitter = QSplitter(Qt.Vertical)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.setHandleWidth(10)
+        self.splitter.setStyleSheet("""
+            QSplitter { border: none; }
+            QSplitter::handle { background-color: #9CC79C; margin: 2px 120px; border-radius: 3px; }
+            QSplitter::handle:hover { background-color: #33CC33; }
+        """)
+        self.layout.addWidget(self.splitter)
         self._create_file_tree()
         self._create_content_display()
         self._create_status_bar()
+        self.splitter.setStretchFactor(0, 1)
+        self.splitter.setStretchFactor(1, 2)
+        self.splitter.setSizes([260, 420])
         self.layout.setStretchFactor(self.control_buttons_frame, 0)
-        self.layout.setStretchFactor(self.directory_list_label, 0)
-        self.layout.setStretchFactor(self.directory_list, 0)
-        self.layout.setStretchFactor(self.left_frame, 1)
-        self.layout.setStretchFactor(self.text_frame, 4)
+        self.layout.setStretchFactor(self.splitter, 1)
         self.file_treeview.itemSelectionChanged.connect(self.on_select)
         self.text_content.setContextMenuPolicy(Qt.CustomContextMenu)
         self.text_content.customContextMenuRequested.connect(self._create_context_menu)
@@ -520,21 +534,41 @@ class FileViewerApp(QMainWindow):
     def _create_file_tree(self):
         self.left_frame = QWidget()
         self.left_frame.setStyleSheet(f"background-color: {AppTheme.COLORS['container_bg']};")
-        self.layout.addWidget(self.left_frame)
+        self.splitter.addWidget(self.left_frame)
         self.left_frame_layout = QVBoxLayout()
         self.left_frame.setLayout(self.left_frame_layout)
+        # Search box + message count above the list
+        search_row = QHBoxLayout()
+        self.search_box = QLineEdit()
+        self.search_box.setPlaceholderText("Search From, Subject, DTG, Form Type or Filename...")
+        self.search_box.setClearButtonEnabled(True)
+        self.search_box.setStyleSheet("color: black; background-color: white; padding: 3px;")
+        self.search_box.textChanged.connect(self._apply_search_filter)
+        search_row.addWidget(self.search_box, 1)
+        self.list_count_label = QLabel("")
+        self.list_count_label.setStyleSheet("color: black; border: none; padding: 0 4px;")
+        search_row.addWidget(self.list_count_label)
+        self.left_frame_layout.addLayout(search_row)
         self.file_treeview = QTreeWidget()
-        self.file_treeview.setColumnCount(3)
-        self.file_treeview.setHeaderLabels(['Filename', 'Form Type', 'File Date'])
+        self.file_treeview.setColumnCount(len(self.LIST_HEADERS))
+        self.file_treeview.setHeaderLabels(self.LIST_HEADERS)
+        self.file_treeview.setRootIsDecorated(False)   # no tree branch lines; it's a flat list
+        self.file_treeview.setUniformRowHeights(True)
+        self.file_treeview.setAllColumnsShowFocus(True)
+        self.file_treeview.setSortingEnabled(True)      # click a column heading to sort
+        self.file_treeview.sortByColumn(self.COL_RECEIVED, Qt.DescendingOrder)
+        header = self.file_treeview.header()
+        header.setSectionsMovable(True)  # columns can be dragged into a new order
+        header.setToolTip("Drag a heading to move a column; click to sort; right-click to reset")
+        header.setContextMenuPolicy(Qt.CustomContextMenu)
+        header.customContextMenuRequested.connect(self._create_header_context_menu)
         self.file_treeview.setStyleSheet(f"""
             background-color: {AppTheme.COLORS['container_bg']};
             color: black;
             border: 1px solid {AppTheme.COLORS['border']};
         """)
-        self.file_treeview.setColumnWidth(0, 200)
-        self.file_treeview.setColumnWidth(1, 96)
-        self.file_treeview.setColumnWidth(2, 96)
-        self.set_treeview_height(5)
+        self._set_default_column_widths()
+        self.file_treeview.header().setStretchLastSection(True)
         self.left_frame_layout.addWidget(self.file_treeview)
         self.scrollbar = QScrollBar()
         self.file_treeview.setVerticalScrollBar(self.scrollbar)
@@ -542,7 +576,7 @@ class FileViewerApp(QMainWindow):
     def _create_content_display(self):
         self.text_frame = QWidget()
         self.text_frame.setStyleSheet(f"background-color: {AppTheme.COLORS['container_bg']};")
-        self.layout.addWidget(self.text_frame)
+        self.splitter.addWidget(self.text_frame)
         self.text_frame_layout = QVBoxLayout()
         self.text_frame.setLayout(self.text_frame_layout)
         
@@ -684,39 +718,91 @@ class FileViewerApp(QMainWindow):
             self.show_styled_message("No status message to copy", 5000, "#CC0000")
             
     def _update_treeview(self):
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        check_icon = QIcon(os.path.join(script_dir, 'check.png'))
+        warning_icon = QIcon(os.path.join(script_dir, 'warning.png'))
+        # Sorting is switched off while rows are added, then back on (it re-sorts once)
+        self.file_treeview.setSortingEnabled(False)
         self.file_treeview.clear()
-        check_icon = QIcon('check.png')
-        warning_icon = QIcon('warning.png')
         for file_data in self.processor.files:
-            filename, form_type, file_date, file_path, prec_label, map_pin_label, has_note, has_signature = file_data
-            item = QTreeWidgetItem(self.file_treeview)
-            item.setText(0, filename)
-            item.setText(1, form_type)
-            item.setText(2, file_date)
-            item.setTextAlignment(2, Qt.AlignRight | Qt.AlignVCenter)
-            # The list always has a white background, so give the Form Type and
-            # File Date columns black text too; otherwise a dark system theme
-            # draws them white-on-white.
-            item.setForeground(1, QBrush(Qt.black))
-            item.setForeground(2, QBrush(Qt.black))
-            item.setData(0, Qt.UserRole, file_path)
+            filename, form_type, file_date, file_path, prec_label, map_pin_label, has_note, has_signature, summary = file_data
             highlight = False
             if form_type == 'StatRep' and map_pin_label not in ['Green', 'G', '']:
                 highlight = True
             if form_type in ['AmRRON Blank', 'B2s Blank', 'SitRep'] and prec_label not in ['Routine', 'R']:
                 highlight = True
+            if form_type == 'StatRep':
+                prec_text = f"Pin: {map_pin_label}"
+            elif form_type in ['AmRRON Blank', 'B2s Blank', 'SitRep']:
+                prec_text = prec_label
+            else:
+                prec_text = ''
+            item = QTreeWidgetItem(self.file_treeview)
+            values = {
+                self.COL_RECEIVED: file_date[:16],  # YYYY-MM-DD HH:MM (sorts correctly as text)
+                self.COL_FROM: summary.get('from', ''),
+                self.COL_SUBJECT: summary.get('subject', ''),
+                self.COL_DTG: summary.get('dtg', ''),
+                self.COL_PREC: prec_text,
+                self.COL_FORM: form_type,
+                self.COL_FILE: filename,
+            }
+            # Red = priority/critical, blue = PGP signed, black = normal. Whole row, every
+            # column, so a dark system theme can't draw any of it white-on-white.
+            colour = Qt.red if highlight else (Qt.blue if has_signature else Qt.black)
+            for col, text in values.items():
+                item.setText(col, text)
+                item.setForeground(col, QBrush(colour))
+            item.setToolTip(self.COL_SUBJECT, summary.get('subject', ''))
+            item.setToolTip(self.COL_FILE, file_path)
+            item.setData(0, Qt.UserRole, file_path)
             if highlight:
-                item.setForeground(0, QBrush(Qt.red))
                 item.setIcon(0, warning_icon)
             elif has_note:
                 item.setIcon(0, check_icon)
-                item.setForeground(0, QBrush(Qt.blue) if has_signature else QBrush(Qt.black))
-            elif has_signature:
-                item.setForeground(0, QBrush(Qt.blue))
-                item.setIcon(0, QIcon())
-            else:
-                item.setIcon(0, QIcon())
-                item.setForeground(0, QBrush(Qt.black))
+        self.file_treeview.setSortingEnabled(True)
+        if getattr(self, '_auto_size_columns', True) and self.file_treeview.topLevelItemCount():
+            # First run (no saved column widths): fit the short columns to their contents
+            self._fit_short_columns()
+            self._auto_size_columns = False
+        self._apply_search_filter()
+
+    def _set_default_column_widths(self):
+        for col, width in ((self.COL_RECEIVED, 140), (self.COL_FROM, 110), (self.COL_SUBJECT, 340),
+                           (self.COL_DTG, 135), (self.COL_PREC, 95), (self.COL_FORM, 105)):
+            self.file_treeview.setColumnWidth(col, width)
+
+    def _fit_short_columns(self):
+        for col in (self.COL_RECEIVED, self.COL_FROM, self.COL_DTG, self.COL_PREC, self.COL_FORM):
+            self.file_treeview.resizeColumnToContents(col)
+            self.file_treeview.setColumnWidth(col, min(self.file_treeview.columnWidth(col) + 8, 220))
+
+    def _create_header_context_menu(self, position):
+        menu = QMenu()
+        reset_action = menu.addAction("Reset Columns (original order, widths and sort)")
+        if menu.exec_(self.file_treeview.header().mapToGlobal(position)) == reset_action:
+            self._reset_columns()
+
+    def _reset_columns(self):
+        header = self.file_treeview.header()
+        for col in range(len(self.LIST_HEADERS)):
+            header.moveSection(header.visualIndex(col), col)
+        self._set_default_column_widths()
+        self._fit_short_columns()
+        self.file_treeview.sortByColumn(self.COL_RECEIVED, Qt.DescendingOrder)
+        self.show_styled_message("Columns reset", 5000, "#000000")
+
+    def _apply_search_filter(self):
+        """Hide list rows that don't contain the search text (any column, any case)."""
+        text = self.search_box.text().strip().lower()
+        total = self.file_treeview.topLevelItemCount()
+        shown = 0
+        for index in range(total):
+            item = self.file_treeview.topLevelItem(index)
+            match = not text or any(text in item.text(col).lower() for col in range(len(self.LIST_HEADERS)))
+            item.setHidden(not match)
+            shown += match
+        self.list_count_label.setText(f"{shown} of {total} messages" if text else f"{total} messages")
 
     def _update_tag_checkboxes(self):
         while self.tag_layout.count():
@@ -933,7 +1019,30 @@ class FileViewerApp(QMainWindow):
         if not self.check_unsaved_note():
             event.ignore()
         else:
+            self._save_window_layout()
             event.accept()
+
+    def _save_window_layout(self):
+        """Remember window size/position, divider position and list column widths/sort."""
+        to_text = lambda data: bytes(data.toBase64()).decode('ascii')
+        self.save_settings({
+            'window_geometry': to_text(self.saveGeometry()),
+            'splitter_state': to_text(self.splitter.saveState()),
+            'list_header_state': to_text(self.file_treeview.header().saveState()),
+        })
+
+    def _restore_window_layout(self, settings):
+        from_text = lambda text: QByteArray.fromBase64(text.encode('ascii'))
+        try:
+            if settings.get('window_geometry'):
+                self.restoreGeometry(from_text(settings['window_geometry']))
+            if settings.get('splitter_state'):
+                self.splitter.restoreState(from_text(settings['splitter_state']))
+            if settings.get('list_header_state'):
+                self.file_treeview.header().restoreState(from_text(settings['list_header_state']))
+                self._auto_size_columns = False  # keep the user's own column widths
+        except Exception as e:
+            print(f"Could not restore window layout: {e}")
 
     def set_treeview_height(self, num_rows):
         font_metrics = QFontMetrics(self.file_treeview.font())
@@ -944,6 +1053,7 @@ class FileViewerApp(QMainWindow):
     def load_initial_settings(self):
         settings = self.load_settings()
         self.selected_directories = settings.get('directories', [])
+        self._restore_window_layout(settings)
         os.makedirs(self.notes_dir, exist_ok=True)
         self.tag_manager = TagManager(self.notes_dir)
         self.update_directory_list()
@@ -969,6 +1079,11 @@ class FileViewerApp(QMainWindow):
             }
 
     def save_settings(self, settings):
+        # Merge into what's already saved, so saving one setting (e.g. the directory list)
+        # doesn't wipe the others (Kleopatra path, window layout).
+        merged = self.load_settings()
+        merged.update(settings)
+        settings = merged
         config_dir = Path.home() / (".config/flmsgviewer" if os.name != 'nt' else "AppData/Roaming/FlmsgViewer")
         try:
             config_dir.mkdir(parents=True, exist_ok=True)

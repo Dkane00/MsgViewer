@@ -79,7 +79,8 @@ class FileProcessor(QThread):
                             prec_label,
                             map_pin_label,
                             has_note,
-                            has_signature
+                            has_signature,
+                            self._extract_summary(content, form_type, file_path)
                         ])
                 except Exception as e:
                     print(f"Error processing {file_path}: {e}")
@@ -133,6 +134,62 @@ class FileProcessor(QThread):
             }
             suffix = Path(file_path).suffix.lower()
             return extension_map.get(suffix, 'Unknown')
+
+    @staticmethod
+    def _line_fields(content):
+        """Collect the 'L01,value' style lines of an AmRRON custom form into a dict."""
+        fields = {}
+        for line in content.splitlines():
+            m = re.match(r'^(L\d+[a-z]?),(.*)$', line)
+            if m and m.group(1) not in fields:
+                fields[m.group(1)] = m.group(2).strip()
+        return fields
+
+    @staticmethod
+    def _snippet(text, limit=90):
+        """Turn a long field (narrative/remarks) into a one-line preview for the list."""
+        text = text.replace('\\n', ' ')
+        text = re.sub(r'^FILE:\s*\S+\s*', '', text.strip())  # drop a leading "FILE: name.k2s"
+        text = re.sub(r'\s+', ' ', text).strip()
+        return text if len(text) <= limit else text[:limit - 1].rstrip() + '\u2026'
+
+    def _extract_summary(self, content, form_type, file_path):
+        """Pull From / Subject / DTG out of a message so the file list can show them.
+        Empty strings when a form type doesn't carry that field."""
+        summary = {'from': '', 'subject': '', 'dtg': ''}
+        try:
+            if file_path.suffix.lower() == '.b2s':
+                content = self._quick_check_form_type(file_path) or ''
+                for key, field in (('subject', 'sub'), ('dtg', 'hdr_ed')):
+                    m = re.search(r':%s:\s*(.*?)\s*(?=:|$)' % field, content, re.DOTALL)
+                    if m:
+                        summary[key] = self._snippet(m.group(1))
+            else:
+                f = self._line_fields(content)
+                if form_type == 'AmRRON Blank':
+                    summary.update({'from': f.get('L02', ''), 'subject': f.get('L05', ''), 'dtg': f.get('L04', '')})
+                elif form_type == 'SitRep':
+                    place = ' '.join(v for v in (f.get('L04', ''), f.get('L05', '')) if v)
+                    text = self._snippet(f.get('L10', ''))
+                    summary.update({'from': f.get('L02', ''), 'dtg': f.get('L07', ''),
+                                    'subject': ' \u2014 '.join(v for v in (place, text) if v)})
+                elif form_type == 'StatRep':
+                    place = ' '.join(v for v in (f.get('L04', ''), f.get('L05', '')) if v)
+                    text = self._snippet(f.get('L18', ''))
+                    summary.update({'from': f.get('L01b', ''), 'dtg': f.get('L03', ''),
+                                    'subject': ' \u2014 '.join(v for v in (place, text) if v)})
+                else:
+                    m = re.search(r'^:(?:sb|subj|sub|subject):\d*\s*(.+)$', content, re.MULTILINE | re.IGNORECASE)
+                    if m:
+                        summary['subject'] = self._snippet(m.group(1))
+            if not summary['from']:
+                # Fall back to the first station that handled the message (flmsg header)
+                m = re.search(r':hdr_fm:\d*\s+(\S+)', content)
+                if m:
+                    summary['from'] = m.group(1)
+        except Exception as e:
+            print(f"Could not read summary fields from {file_path}: {e}")
+        return summary
 
     def _extract_prec_label(self, content):
         prec_match = re.search(r'L03\s*,?\s*([RPIF])', content, re.IGNORECASE)
