@@ -538,7 +538,8 @@ class FileViewerApp(QMainWindow):
 
     def initUI(self):
         self.setGeometry(100, 100, 1000, 750)  # first-run size; later runs restore the saved size
-        self.setWindowTitle("Flmsg Viewer v3.8.0 by KD9DSS")
+        # Original author first; this copy's changes credited after (see CREDITS.md)
+        self.setWindowTitle("Flmsg Viewer v3.8.0 by KD9DSS \u2014 UI updates by W6MZT")
         try:
             self.setWindowIcon(QIcon('app_icon.png'))
         except Exception as e:
