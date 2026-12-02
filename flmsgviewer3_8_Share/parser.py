@@ -1,4 +1,5 @@
 import re
+from app_theme import AppTheme
 
 class Parser:
     @staticmethod
@@ -163,16 +164,17 @@ class Parser:
 
     @staticmethod
     def format_fields_in_two_columns(parsed_dict, last_field, statrep_fields=None):
-        html = """
+        c = AppTheme.COLORS
+        html = f"""
         <style>
-            .field-table { width: 100%; border-collapse: collapse; }
-            .field-cell { width: 50%; padding: 2px; vertical-align: top; white-space: nowrap; }
-            .label { font-weight: bold; color: black; }
-            .priority { color: #FF0000; font-weight: bold; }
-            .status-green { color: #00CC00; font-weight: bold; }
-            .status-orange { color: #FFCC00; font-weight: bold; }
-            .status-red { color: #FF0000; font-weight: bold; }
-            .status-gray { color: #808080; font-weight: bold; }
+            .field-table {{ width: 100%; border-collapse: collapse; color: {c['fg']}; }}
+            .field-cell {{ width: 50%; padding: 2px; vertical-align: top; white-space: nowrap; }}
+            .label {{ font-weight: bold; color: {c['fg']}; }}
+            .priority {{ color: {c['status_red']}; font-weight: bold; }}
+            .status-green {{ color: {c['status_green']}; font-weight: bold; }}
+            .status-orange {{ color: {c['status_orange']}; font-weight: bold; }}
+            .status-red {{ color: {c['status_red']}; font-weight: bold; }}
+            .status-gray {{ color: {c['status_gray']}; font-weight: bold; }}
         </style>
         <table class="field-table">
         """
@@ -193,28 +195,30 @@ class Parser:
 
     @staticmethod
     def format_b2s_fields_in_two_columns(parsed_dict, last_field):
-        html = """
+        c = AppTheme.COLORS
+        html = f"""
         <style>
-            .field-table { width: 100%; border-collapse: collapse; }
-            .field-cell { width: 50%; padding: 6px; vertical-align: top; }
-            .label { font-weight: bold; color: #2C3E50; min-width: 80px; display: inline-block; }
-            .priority { color: red; font-weight: bold; }
-            .section-header { 
+            .field-table {{ width: 100%; border-collapse: collapse; color: {c['fg']}; }}
+            .field-cell {{ width: 50%; padding: 6px; vertical-align: top; }}
+            .label {{ font-weight: bold; color: {c['text']}; min-width: 80px; display: inline-block; }}
+            .priority {{ color: {c['status_red']}; font-weight: bold; }}
+            .section-header {{
                 font-size: 14pt;
                 font-weight: bold;
-                color: #16A085;
+                color: {c['accent']};
                 margin: 10px 0 5px;
-                border-bottom: 1px solid #E0E0E0;
+                border-bottom: 1px solid {c['row_line']};
                 padding-bottom: 4px;
-            }
-            .message-box {
-                background-color: #F8F9F9;
+            }}
+            .message-box {{
+                background-color: {c['message_bg']};
+                color: {c['fg']};
                 padding: 10px;
-                border-left: 4px solid #16A085;
+                border-left: 4px solid {c['accent']};
                 margin-top: 10px;
                 white-space: pre-wrap;
                 word-wrap: break-word;
-            }
+            }}
         </style>
         <div class="section-header">Message Details</div>
         <table class="field-table">
@@ -307,14 +311,14 @@ class Parser:
             html = """
             <style>
                 .field-table { width: 100%; font-size: 12pt; line-height: 1.2; }
-                .field-row { border-bottom: 1px solid #E0E0E0; margin: 0; }
+                .field-row { border-bottom: 1px solid %s; margin: 0; }
                 .field-cell { padding: 2px; vertical-align: top; }
                 .label { font-weight: bold; color: %s; min-width: 80px; }
                 .value { color: %s; margin-left: 5px; }
                 .long-text { white-space: pre-wrap; word-wrap: break-word; padding: 2px 0; margin-top: 4px; }
             </style>
             <table class="field-table">
-            """ % (AppTheme.COLORS['text'], AppTheme.COLORS['text'])
+            """ % (AppTheme.COLORS['row_line'], AppTheme.COLORS['text'], AppTheme.COLORS['text'])
             for i in range(len(parsed_fields)):
                 key, value = parsed_fields[i]
                 is_last_field = i == len(parsed_fields) - 1
