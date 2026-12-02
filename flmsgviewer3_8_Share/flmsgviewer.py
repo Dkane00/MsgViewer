@@ -16,7 +16,7 @@ from PyQt5.QtWidgets import (
     QGroupBox, QLineEdit, QListWidget, QGridLayout
 )
 from PyQt5.QtCore import Qt, QTimer, QDate
-from PyQt5.QtGui import QFontMetrics, QPalette, QColor, QIcon, QBrush
+from PyQt5.QtGui import QFontMetrics, QPalette, QColor, QIcon, QBrush, QTextCursor
 from app_theme import AppTheme
 from note_dialog import NoteDialog
 from filter_dialog import FilterDialog
@@ -694,6 +694,11 @@ class FileViewerApp(QMainWindow):
             item.setText(1, form_type)
             item.setText(2, file_date)
             item.setTextAlignment(2, Qt.AlignRight | Qt.AlignVCenter)
+            # The list always has a white background, so give the Form Type and
+            # File Date columns black text too; otherwise a dark system theme
+            # draws them white-on-white.
+            item.setForeground(1, QBrush(Qt.black))
+            item.setForeground(2, QBrush(Qt.black))
             item.setData(0, Qt.UserRole, file_path)
             highlight = False
             if form_type == 'StatRep' and map_pin_label not in ['Green', 'G', '']:
@@ -1160,7 +1165,7 @@ class FileViewerApp(QMainWindow):
                         parsed_fields.append((None, line))
             html = """
             <style>
-                .field-table { width: 100%; font-size: 12pt; line-height: 1.2; }
+                .field-table { width: 100%%; font-size: 12pt; line-height: 1.2; }
                 .field-row { border-bottom: 1px solid #E0E0E0; margin: 0; }
                 .field-cell { padding: 2px; vertical-align: top; }
                 .label { font-weight: bold; color: %s; min-width: 80px; }
@@ -1169,11 +1174,14 @@ class FileViewerApp(QMainWindow):
             </style>
             <table class="field-table">
             """ % (AppTheme.COLORS['text'], AppTheme.COLORS['text'])
-            for i in range(len(parsed_fields)):
+            # A while loop (not 'for ... in range') so that 'i += 1' below really
+            # skips the second field of a pair instead of showing it again.
+            i = 0
+            while i < len(parsed_fields):
                 key, value = parsed_fields[i]
                 is_last_field = i == len(parsed_fields) - 1
                 is_long_text = key is None or '\n' in value or len(value) > 100 or is_last_field
-                value = value.replace('<', '<').replace('>', '>')
+                value = value.replace('<', '&lt;').replace('>', '&gt;')
                 if is_long_text:
                     html += """
                     <tr class="field-row">
@@ -1190,7 +1198,7 @@ class FileViewerApp(QMainWindow):
                     if i + 1 < len(parsed_fields) and not is_last_field:
                         key2, value2 = parsed_fields[i + 1]
                         is_long_text2 = key2 is None or '\n' in value2 or len(value2) > 100 or (i + 1 == len(parsed_fields) - 1)
-                        value2 = value2.replace('<', '<').replace('>', '>')
+                        value2 = value2.replace('<', '&lt;').replace('>', '&gt;')
                         if is_long_text2:
                             html += "</tr><tr class='field-row'>"
                             html += """
@@ -1208,6 +1216,7 @@ class FileViewerApp(QMainWindow):
                             i += 1
                     else:
                         html += "<td></td></tr>"
+                i += 1
             html += "</table>"
             return html
         except Exception as e:
@@ -1216,7 +1225,7 @@ class FileViewerApp(QMainWindow):
                 <p>Error parsing content: %s</p>
                 <p>%s</p>
             </div>
-            """ % (AppTheme.COLORS['text'], str(e), content.replace('<', '<').replace('>', '>'))
+            """ % (AppTheme.COLORS['text'], str(e), content.replace('<', '&lt;').replace('>', '&gt;'))
 
     def view_form_in_browser(self):
         selected_items = self.file_treeview.selectedItems()
