@@ -16,7 +16,7 @@ from PyQt5.QtWidgets import (
     QGroupBox, QLineEdit, QListWidget, QGridLayout, QSplitter, QHeaderView, QScrollArea,
     QStyledItemDelegate
 )
-from PyQt5.QtCore import Qt, QTimer, QDate, QByteArray, QSize
+from PyQt5.QtCore import Qt, QTimer, QDate, QByteArray, QSize, QFileSystemWatcher
 import unicodedata
 from PyQt5.QtGui import QFontMetrics, QPalette, QColor, QIcon, QBrush, QTextCursor
 from app_theme import AppTheme
@@ -26,6 +26,7 @@ from file_processor import FileProcessor
 from parser import Parser
 from tag_manager import TagManager
 from custom_theme_dialog import CustomThemeDialog
+from seen_messages import SeenMessages
 from form_types import detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type
 import re
 import webbrowser
@@ -219,6 +220,10 @@ class DirectoriesDialog(QDialog):
             self.welcome_label.setVisible(False)
         file_group.setLayout(self.file_layout)
         layout.addWidget(file_group)
+        self.auto_refresh_checkbox = QCheckBox("Refresh the list automatically when new messages arrive")
+        self.auto_refresh_checkbox.setChecked(self.settings.get('auto_refresh', True))
+        self.auto_refresh_checkbox.setToolTip("Watches the folders above; the Refresh button still works either way")
+        layout.addWidget(self.auto_refresh_checkbox)
 
         # HTML Save Directory
         html_group = QGroupBox("HTML Save Directory")
@@ -375,6 +380,7 @@ class DirectoriesDialog(QDialog):
             'html_save_directory': self.html_path.text(),
             'theme': self.theme_combo.currentText(),
             'custom_theme': self.custom_theme,
+            'auto_refresh': self.auto_refresh_checkbox.isChecked(),
         }
 
 class FileViewerApp(QMainWindow):
@@ -409,6 +415,19 @@ class FileViewerApp(QMainWindow):
         self.processor.file_found.connect(self._update_treeview)
         self.note_changed = False
         self.settings_load_error = None
+        # Auto-refresh: the OS tells the watcher when files appear in the message folders;
+        # we wait until they've been quiet for 2 s (a message is written in pieces), then
+        # refresh the list without disturbing the message or note being read.
+        self.folder_watcher = QFileSystemWatcher(self)
+        self.folder_watcher.directoryChanged.connect(self._folder_changed)
+        self.auto_refresh_timer = QTimer(self)
+        self.auto_refresh_timer.setSingleShot(True)
+        self.auto_refresh_timer.setInterval(2000)
+        self.auto_refresh_timer.timeout.connect(self._quiet_refresh)
+        self._quiet_refresh_pending = False
+        self._listed_paths = set()
+        # Messages not opened yet are shown in bold ("new") until clicked
+        self.seen = SeenMessages(settings_file_path().parent / "seen_messages.json")
         self.initUI()
         self.kleopatra_path = self._find_kleopatra()
         self.has_kleopatra = bool(self.kleopatra_path)
@@ -646,7 +665,8 @@ class FileViewerApp(QMainWindow):
         self.legend_label = QLabel(
             f"<span style='color:{c['priority']}; font-weight:bold;'>{icon('warning.png')} Red = Priority / critical</span>"
             f"&nbsp;&nbsp;&nbsp;<span style='color:{c['signed']}; font-weight:bold;'>Blue = PGP signed</span>"
-            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['fg']};'>{icon('check.png')} = Has a note</span>")
+            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['fg']};'>{icon('check.png')} = Has a note</span>"
+            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['fg']};'><b>Bold</b> = New (not opened yet)</span>")
         self.legend_label.setStyleSheet(f"border: none; padding: 0 2px; color: {c['fg']};")
         self.legend_label.setToolTip("Red rows: priority above Routine, or a StatRep map pin that isn't Green")
         self.left_frame_layout.addWidget(self.legend_label)
@@ -830,6 +850,14 @@ class FileViewerApp(QMainWindow):
         script_dir = os.path.dirname(os.path.abspath(__file__))
         check_icon = QIcon(os.path.join(script_dir, 'check.png'))
         warning_icon = QIcon(os.path.join(script_dir, 'warning.png'))
+        quiet = self._quiet_refresh_pending
+        self._quiet_refresh_pending = False
+        listed_before = set(self._listed_paths)
+        scroll_position = self.file_treeview.verticalScrollBar().value()
+        if quiet:
+            # Automatic refresh: rebuild the list without telling the rest of the window,
+            # so the message on screen and any unsaved note are left alone
+            self.file_treeview.blockSignals(True)
         # Sorting is switched off while rows are added, then back on (it re-sorts once)
         self.file_treeview.setSortingEnabled(False)
         self.file_treeview.clear()
@@ -871,7 +899,19 @@ class FileViewerApp(QMainWindow):
                 item.setIcon(0, warning_icon)
             elif has_note:
                 item.setIcon(0, check_icon)
+            self._set_row_new(item, self.seen.is_new(file_path))
         self.file_treeview.setSortingEnabled(True)
+        self._listed_paths = {self.file_treeview.topLevelItem(i).data(0, Qt.UserRole)
+                              for i in range(self.file_treeview.topLevelItemCount())}
+        if self.seen.needs_seeding and self._listed_paths:
+            # First time: everything already here counts as read; only later arrivals are new
+            self.seen.mark_all_seen(self._listed_paths)
+        if quiet:
+            if self.current_file_path:
+                self._select_path_silently(self.current_file_path)
+            self.file_treeview.blockSignals(False)
+            self.file_treeview.verticalScrollBar().setValue(scroll_position)
+            self._announce_arrivals(self._listed_paths - listed_before)
         if getattr(self, '_auto_size_columns', True) and self.file_treeview.topLevelItemCount():
             # First run (no saved column widths): fit the short columns to their contents
             self._fit_short_columns()
@@ -916,12 +956,81 @@ class FileViewerApp(QMainWindow):
         text = self.search_box.text().strip().lower()
         total = self.file_treeview.topLevelItemCount()
         shown = 0
+        new = 0
         for index in range(total):
             item = self.file_treeview.topLevelItem(index)
             match = not text or any(text in item.text(col).lower() for col in range(len(self.LIST_HEADERS)))
             item.setHidden(not match)
             shown += match
-        self.list_count_label.setText(f"{shown} of {total} messages" if text else f"{total} messages")
+            new += self.seen.is_new(item.data(0, Qt.UserRole))
+        count = f"{shown} of {total} messages" if text else f"{total} messages"
+        self.list_count_label.setText(count + (f" ({new} new)" if new else ""))
+
+    # ------------------------------------------------------------------ new messages
+    def _set_row_new(self, item, is_new):
+        """New (not opened yet) messages are shown in bold."""
+        for col in range(len(self.LIST_HEADERS)):
+            font = item.font(col)
+            font.setBold(is_new)
+            item.setFont(col, font)
+
+    def _mark_opened(self, file_path):
+        """A message was clicked: it's no longer new."""
+        if not self.seen.is_new(file_path):
+            return
+        self.seen.mark_seen(file_path)
+        for index in range(self.file_treeview.topLevelItemCount()):
+            item = self.file_treeview.topLevelItem(index)
+            if item.data(0, Qt.UserRole) == file_path:
+                self._set_row_new(item, False)
+                break
+        self._apply_search_filter()  # update the "(n new)" count
+
+    def _announce_arrivals(self, arrived_paths):
+        new_items = []
+        for index in range(self.file_treeview.topLevelItemCount()):
+            item = self.file_treeview.topLevelItem(index)
+            if item.data(0, Qt.UserRole) in arrived_paths and self.seen.is_new(item.data(0, Qt.UserRole)):
+                new_items.append(item)
+        if len(new_items) == 1:
+            item = new_items[0]
+            what = item.text(self.COL_SUBJECT) or item.text(self.COL_FILE)
+            self.show_styled_message(f"New message: {what}", 15000, "#000000")
+        elif new_items:
+            self.show_styled_message(f"{len(new_items)} new messages", 15000, "#000000")
+
+    # ------------------------------------------------------------------ auto-refresh
+    def _setup_folder_watcher(self):
+        """Watch every message folder and its subfolders (FLAMP makes one per day)."""
+        watched = self.folder_watcher.directories()
+        if watched:
+            self.folder_watcher.removePaths(watched)
+        if not self.load_settings().get('auto_refresh', True):
+            return
+        for directory in self.selected_directories:
+            self._watch_tree(directory)
+
+    def _watch_tree(self, top):
+        already = set(self.folder_watcher.directories())
+        to_add = []
+        for root, dirs, _files in os.walk(top):
+            if root not in already:
+                to_add.append(root)
+        if to_add:
+            self.folder_watcher.addPaths(to_add)
+
+    def _folder_changed(self, path):
+        # A new subfolder (e.g. FLAMP's folder for a new day) needs watching too
+        if os.path.isdir(path):
+            self._watch_tree(path)
+        self.auto_refresh_timer.start()  # (re)start the 2-second wait
+
+    def _quiet_refresh(self):
+        if self.processor.isRunning():
+            self.auto_refresh_timer.start()  # a scan is already running; try again shortly
+            return
+        self._quiet_refresh_pending = True
+        self.process_directory_files(self.selected_directories)
 
     def _update_tag_checkboxes(self):
         """(Re)build the tag tick-boxes, keeping any ticks already set."""
@@ -1072,6 +1181,7 @@ class FileViewerApp(QMainWindow):
             self.update_directory_list()
             self.save_settings(new_settings)
             self.process_directory_files(self.selected_directories)
+            self._setup_folder_watcher()
             theme_changed = new_settings['theme'] != old_theme or (
                 new_settings['theme'] == 'Custom'
                 and new_settings['custom_theme'] != settings.get('custom_theme', {}))
@@ -1309,6 +1419,7 @@ class FileViewerApp(QMainWindow):
         self.tag_manager = TagManager(self.notes_dir)
         self.update_directory_list()
         self.process_directory_files(self.selected_directories)
+        self._setup_folder_watcher()
 
     def load_settings(self):
         config_dir = Path.home() / (".config/flmsgviewer" if os.name != 'nt' else "AppData/Roaming/FlmsgViewer")
@@ -2040,6 +2151,7 @@ class FileViewerApp(QMainWindow):
             self._show_no_message()
             return
         self.current_file_path = new_path
+        self._mark_opened(new_path)
         self.has_sig_k2s = self._get_file_signature_status(self.current_file_path)
         print(f"Selected file: {self.current_file_path}, has_sig_k2s: {self.has_sig_k2s}, has_kleopatra: {self.has_kleopatra}")
         try:
