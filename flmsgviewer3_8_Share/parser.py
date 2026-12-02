@@ -119,6 +119,9 @@ class Parser:
         for field in statrep_fields:
             if not parsed_dict.get(field, "").strip():
                 parsed_dict[field] = "Green"
+        # Replace literal \n and \n\n with <br> in Remarks, like Message and Narrative above
+        if 'Remarks or Narrative' in parsed_dict:
+            parsed_dict['Remarks or Narrative'] = parsed_dict['Remarks or Narrative'].replace('\\n\\n', '<br><br>').replace('\\n', '<br>')
         print(f"Passing statrep_fields to format: {statrep_fields}")
         return Parser.format_fields_in_two_columns(parsed_dict, 'Remarks or Narrative', statrep_fields)
 
