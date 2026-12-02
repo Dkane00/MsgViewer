@@ -10,7 +10,7 @@ class FilterDialog(QDialog):
         self.tag_manager = tag_manager
         self.setWindowTitle("Filter Settings")
         self.form_types = [
-            'SitRep', 'AmRRON Blank', 'B2s Blank', 'StatRep',
+            'SitRep', 'AmRRON Blank', 'B2s Blank', 'StatRep', 'SpotRep',
             'ICS 213 Form', 'K2s Form', 'ICS 25a Form', 'ICS 309 Form',
             'W2s Form', 'S2s Form', 'HTML Form', 'Sig Files'
         ]

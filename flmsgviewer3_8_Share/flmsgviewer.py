@@ -23,6 +23,7 @@ from filter_dialog import FilterDialog
 from file_processor import FileProcessor
 from parser import Parser
 from tag_manager import TagManager
+from form_types import detect_form_type, FORMS_WITH_PRECEDENCE
 import re
 import webbrowser
 
@@ -703,7 +704,7 @@ class FileViewerApp(QMainWindow):
             highlight = False
             if form_type == 'StatRep' and map_pin_label not in ['Green', 'G', '']:
                 highlight = True
-            if form_type in ['AmRRON Blank', 'B2s Blank', 'SitRep'] and prec_label not in ['Routine', 'R']:
+            if form_type in FORMS_WITH_PRECEDENCE and prec_label not in ['Routine', 'R']:
                 highlight = True
             if highlight:
                 item.setForeground(0, QBrush(Qt.red))
@@ -1129,6 +1130,8 @@ class FileViewerApp(QMainWindow):
             parsed_content = Parser.parse_sitrep_content(content)
         elif form_type == 'StatRep':
             parsed_content = Parser.parse_statrep_content(content, self.statrep_fields)
+        elif form_type == 'SpotRep':
+            parsed_content = Parser.parse_spotrep_content(content)
         else:
             form_type, _ = self.get_file_info(file_path)
             parsed_content = self.parse_unknown_content(content, form_type)
@@ -1247,6 +1250,7 @@ class FileViewerApp(QMainWindow):
                     'SitRep': 'AmRRON Situation Report Form',
                     'StatRep': 'AmRRON Status Report Form',
                     'AmRRON Blank': 'AmRRON Blank Form',
+                    'SpotRep': 'AmRRON Spot Report Form',
                     'B2s Blank': 'FLMsg B2s Blank Form',
                     'ICS 213 Form': 'ICS 213 Form',
                     'K2s Form': 'K2s Form',
@@ -1467,6 +1471,7 @@ class FileViewerApp(QMainWindow):
                 'SitRep': 'AmRRON Situation Report Form',
                 'StatRep': 'AmRRON Status Report Form',
                 'AmRRON Blank': 'AmRRON Blank Form',
+                'SpotRep': 'AmRRON Spot Report Form',
                 'B2s Blank': 'FLMsg B2s Blank Form',
                 'ICS 213 Form': 'ICS 213 Form',
                 'K2s Form': 'K2s Form',
@@ -1769,26 +1774,7 @@ class FileViewerApp(QMainWindow):
             file_date = datetime.datetime.fromtimestamp(Path(file_path).stat().st_mtime).strftime('%Y-%m-%d %H:%M:%S')
             with open(file_path, 'r', encoding='utf-8-sig', errors='replace') as f:
                 content = f.read().replace('\r\n', '\n').replace('\ufffd', '*')
-            form_type = 'Unknown'
-            if "blank_Form_V5.00" in content:
-                form_type = "AmRRON Blank"
-            elif "sitrep_V5.00" in content:
-                form_type = "SitRep"
-            elif "statrep_V5.1" in content:
-                form_type = "StatRep"
-            elif Path(file_path).suffix.lower() == '.b2s':
-                form_type = "B2s Blank"
-            else:
-                extension_map = {
-                    '.213': 'ICS 213 Form',
-                    '.25a': 'ICS 25a Form',
-                    '.309': 'ICS 309 Form',
-                    '.w2s': 'W2s Form',
-                    '.s2s': 'S2s Form',
-                    '.html': 'HTML Form'
-                }
-                suffix = Path(file_path).suffix.lower()
-                form_type = extension_map.get(suffix, 'Unknown')
+            form_type = detect_form_type(content, file_path)  # shared with the folder scan
             return form_type, file_date
         except Exception as e:
             self.show_styled_message(f"Error reading file {file_path}: {e}", 15000, "#CC0000")
