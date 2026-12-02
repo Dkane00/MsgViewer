@@ -13,9 +13,11 @@ from PyQt5.QtWidgets import (
     QLabel, QPushButton, QTreeWidget, QTreeWidgetItem,
     QTextEdit, QScrollBar, QFileDialog, QStatusBar,
     QMessageBox, QMenu, QFrame, QCheckBox, QStackedWidget, QComboBox, QDialog,
-    QGroupBox, QLineEdit, QListWidget, QGridLayout, QSplitter, QHeaderView, QScrollArea
+    QGroupBox, QLineEdit, QListWidget, QGridLayout, QSplitter, QHeaderView, QScrollArea,
+    QStyledItemDelegate
 )
-from PyQt5.QtCore import Qt, QTimer, QDate, QByteArray
+from PyQt5.QtCore import Qt, QTimer, QDate, QByteArray, QSize
+import unicodedata
 from PyQt5.QtGui import QFontMetrics, QPalette, QColor, QIcon, QBrush, QTextCursor
 from app_theme import AppTheme
 from note_dialog import NoteDialog
@@ -49,6 +51,16 @@ def saved_custom_theme():
             return json.load(f).get('custom_theme', {})
     except Exception:
         return {}
+
+
+class OneLineRowDelegate(QStyledItemDelegate):
+    """Makes every message-list row exactly one line of text tall, with or without an
+    icon. (The list gives all rows the height of the top row, so one taller row, e.g. one
+    with an icon, used to make the whole list look double-spaced after sorting.)"""
+    def sizeHint(self, option, index):
+        size = super().sizeHint(option, index)
+        size.setHeight(option.fontMetrics.height())
+        return size
 
 
 class OrphanedNotesDialog(QDialog):
@@ -606,7 +618,10 @@ class FileViewerApp(QMainWindow):
         self.file_treeview.setColumnCount(len(self.LIST_HEADERS))
         self.file_treeview.setHeaderLabels(self.LIST_HEADERS)
         self.file_treeview.setRootIsDecorated(False)   # no tree branch lines; it's a flat list
-        self.file_treeview.setUniformRowHeights(True)
+        self.file_treeview.setUniformRowHeights(True)  # every row as tall as the first one
+        self.file_treeview.setItemDelegate(OneLineRowDelegate(self.file_treeview))
+        # Icons no taller than the text, so a row with an icon isn't taller than the rest
+        self.file_treeview.setIconSize(QSize(14, 14))  # same size as the legend's icons
         self.file_treeview.setAllColumnsShowFocus(True)
         self.file_treeview.setSortingEnabled(True)      # click a column heading to sort
         self.file_treeview.sortByColumn(self.COL_RECEIVED, Qt.DescendingOrder)
@@ -845,9 +860,9 @@ class FileViewerApp(QMainWindow):
             colour = QColor(AppTheme.COLORS['priority'] if highlight else
                             AppTheme.COLORS['signed'] if has_signature else AppTheme.COLORS['fg'])
             for col, text in values.items():
-                item.setText(col, text)
+                item.setText(col, self._list_text(text))
                 item.setForeground(col, QBrush(colour))
-            item.setToolTip(self.COL_SUBJECT, summary.get('subject', ''))
+            item.setToolTip(self.COL_SUBJECT, self._list_text(summary.get('subject', '')))
             item.setToolTip(self.COL_FILE, file_path)
             item.setData(0, Qt.UserRole, file_path)
             item.setData(0, Qt.UserRole + 1, highlight)
@@ -886,6 +901,14 @@ class FileViewerApp(QMainWindow):
         self._fit_short_columns()
         self.file_treeview.sortByColumn(self.COL_RECEIVED, Qt.DescendingOrder)
         self.show_styled_message("Columns reset", 5000, "#000000")
+
+    @staticmethod
+    def _list_text(text):
+        """Text for one list cell: drop invisible control characters (damaged files can
+        contain them, and they make the row taller) and keep it on one line."""
+        text = ''.join(' ' if ch in '\r\n\t' else ch for ch in (text or '')
+                       if ch in '\r\n\t' or unicodedata.category(ch)[0] != 'C')
+        return ' '.join(text.split())
 
     def _apply_search_filter(self):
         """Hide list rows that don't contain the search text (any column, any case)."""
