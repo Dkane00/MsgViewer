@@ -123,7 +123,8 @@ class OrphanedNotesDialog(QDialog):
             if not os.path.isdir(directory):
                 continue
             for file in Path(directory).rglob("*"):
-                if file.is_file() and file.suffix.lower() in {'.b2s', '.213', '.25a', '.309', '.w2s', '.s2s', '.html'}:
+                # '.k2s' was missing, so every note on a .k2s message was wrongly called orphaned
+                if file.is_file() and file.suffix.lower() in {'.k2s', '.b2s', '.213', '.25a', '.309', '.w2s', '.s2s', '.html'}:
                     message_stems.add(file.stem)
         # Check notes in MyNotesAnnotations
         for note_file in self.notes_dir.glob("*.txt"):
