@@ -18,7 +18,7 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import Qt, QTimer, QDate, QByteArray, QSize, QFileSystemWatcher
 import unicodedata
-from PyQt5.QtGui import QFontMetrics, QPalette, QColor, QIcon, QBrush, QTextCursor, QPixmap
+from PyQt5.QtGui import QFont, QFontMetrics, QPalette, QColor, QIcon, QBrush, QTextCursor, QPixmap
 from app_theme import AppTheme
 from note_dialog import NoteDialog
 from filter_dialog import FilterDialog
@@ -74,7 +74,7 @@ class OrphanedNotesDialog(QDialog):
         self.initUI()
 
     def initUI(self):
-        self.setMinimumSize(500, 400)
+        self.setMinimumSize(640, 400)  # wide enough for its four buttons
         layout = QVBoxLayout(self)
         layout.setSpacing(15)
         layout.setContentsMargins(10, 10, 10, 10)
@@ -110,7 +110,18 @@ class OrphanedNotesDialog(QDialog):
         cancel_btn = QPushButton("Cancel")
         cancel_btn.clicked.connect(self.reject)
         btn_layout.addWidget(cancel_btn)
+        # Make each button wide enough for its bold label (the styling makes text bold,
+        # which the default size doesn't allow for, so the labels were cut off)
+        bold = QFont(self.font()); bold.setBold(True)
+        for button in (select_all_btn, deselect_all_btn, move_btn, cancel_btn):
+            # (as a style rule: the window's "min-width: 60px" style overrides setMinimumWidth)
+            button.setStyleSheet(f"min-width: {QFontMetrics(bold).horizontalAdvance(button.text()) + 24}px;")
         layout.addLayout(btn_layout)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # Styles are applied by now, which makes the buttons wider: grow to fit them
+        self.resize(self.size().expandedTo(self.sizeHint()))
 
     def populate_orphaned_notes(self):
         self.orphaned_notes = []
@@ -1119,7 +1130,9 @@ class FileViewerApp(QMainWindow):
         row_heights = [self.tag_layout.itemAt(i).sizeHint().height() for i in range(self.tag_layout.count())]
         shown = row_heights[:3]
         height = margins.top() + margins.bottom() + sum(shown) + self.tag_layout.spacing() * max(len(shown) - 1, 0)
-        self.tags_section.setFixedHeight(height)
+        # A few pixels of slack: the tick-box styling makes rows slightly taller than first
+        # measured, which otherwise showed scroll arrows even for a single row of tags
+        self.tags_section.setFixedHeight(height + 6)
         self._update_tags_button()
         self._fit_note_panel()
 

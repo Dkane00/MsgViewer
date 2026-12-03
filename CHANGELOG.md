@@ -1,0 +1,93 @@
+# Changelog
+
+A summary of what changed in this copy of FLMsgViewer compared with the original
+**FLMsgViewer 3.8.0 by KD9DSS**. For credits and the licence note, see `CREDITS.md`.
+For full details of each change, see the git history.
+
+---
+
+## Bug fixes
+
+These were made on the `main` branch, so they also apply without the user-interface
+changes.
+
+- **Copy All Text** (right-click on a message) no longer crashes.
+- **Text is shown as it was typed.** `<`, `>` and `&` in a message used to be read as
+  formatting, so some text disappeared. It now shows correctly in every form.
+- **Every form type displays.** ICS 213, ICS 25a, ICS 309, K2s, W2s, S2s and HTML forms
+  always showed "Error parsing content". They now display properly, with no repeated
+  fields.
+- **List columns readable with a dark desktop theme.** The Form Type and Date columns
+  used to come out white-on-white.
+- **StatRep remarks** show real line breaks instead of a literal `\n`.
+- **More AmRRON forms supported.**
+  - StatRep 5.00 is recognised as well as 5.1.
+  - SpotRep 5.00 is new. It is fully displayed, and its "Immediate" and "Flash"
+    precedence are highlighted as priority.
+- **Two-column form layout.** Long values no longer run into the next column.
+- **Custom date filter.** The "To" date is now used, "today to today" works, and a
+  backwards range gives a warning.
+- **Runs on older Python versions** (before 3.12), such as on a Raspberry Pi or an older
+  Linux Mint.
+- **Clean Up Notes** no longer treats every note on a `.k2s` message as orphaned (it
+  ignored `.k2s` files when checking which messages still exist).
+
+## User-interface changes
+
+These were made on the `ui-updates` branch, which also includes all the bug fixes.
+
+### Main window
+- **Resizable layout.** The message list and the message view share a divider you can
+  drag. The window size and layout are remembered between sessions.
+- **More useful message list.** The list now has Received, From, Subject, DTG,
+  Prec / Pin, Form Type and Filename columns.
+  - Click a heading to sort.
+  - Drag a heading to reorder.
+  - Right-click a heading to reset.
+- **Search box** above the list, with a message count.
+- **Colour legend** under the list explains red (priority), blue (PGP signed), the note
+  tick and bold (new).
+- **Light, Dark, Auto and Custom themes.**
+  - Auto follows your computer's setting.
+  - Custom lets you pick your own main colour and backgrounds.
+  - Colours that carry a meaning (priority red, signed blue, StatRep statuses) never
+    change.
+
+### Notes and tags
+- **Notes stay in view.** The note sits under the message instead of replacing it, and
+  can be shown or hidden.
+- **Note buttons.** Plain **Save Note** and **Delete Note** buttons, with a steady
+  status line. Nothing flashes any more.
+- **Unsaved notes protected.** Switching messages with an unsaved note asks Save /
+  Discard / Cancel.
+- **Tags separate from notes.** Tags save as soon as they're ticked.
+  - They have their own show/hide section.
+  - The Tags button is brighter when a message has tags.
+
+### Filters
+- **No flashing.** The Filters button shows a steady **Filters: ON** while a filter is
+  active, with a **Clear Filters** button next to it.
+- **Form types:** **All** and **None** buttons.
+- **New "Show Only" section** with switches for Sig Files (PGP signed), Priority Files
+  and Has Note.
+- **Simpler date filter:** an on/off switch with a drop-down of ranges, including a
+  custom range.
+- **Tags:** **All** and **None** buttons.
+
+### New messages
+- **Automatic refresh.** The list updates by itself when FLMsg or FLAMP saves a new
+  message.
+- **New messages in bold** until you open them, with a "new" count.
+
+### Status bar
+- **Quieter look**, with clear info, new-message, warning and error messages.
+  - Warnings stay for 30 seconds.
+  - Errors stay until the next message.
+- **Auto-refresh indicator** at the right-hand end.
+
+### Other fixes made along the way
+- The Kleopatra path no longer gets erased when settings are saved.
+- Refreshing during a folder scan no longer freezes the program.
+- The message list no longer becomes double-spaced after some sorts.
+- The Clean Up Notes buttons are no longer cut off.
+- The Tags section no longer shows scroll arrows for a single row of tags.
