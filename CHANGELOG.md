@@ -143,6 +143,25 @@ Made on the `all-forms` branch.
   and Hurricane Reports and in HICS 213. FLMsg saves them in several ways (`1`, `T`, or left
   out when unticked) and its layouts draw them between bars, which showed as `|1|` and `||`.
   A hidden FLMsg version number at the bottom of the Severe Weather form no longer shows.
+- **MARS Message and MARS Army** are laid out the way FLMsg does it: `DE <station> <serial>`
+  above the precedence, an `INFO` line under TO (left out when there is none), and a
+  `SUBJ:` line at the top of the text, wrapped at 69 characters.
+- **CSV messages** show as a table, as in FLMsg, instead of raw comma-separated text.
+- **Radiogram SVC box** is listed as "SVC (service message): YES" when ticked, not `svc T`.
+- **Forms no longer squeezed into a narrow strip.** Some FLMsg layouts give their width only
+  in a style the viewer ignored. The Radiogram was the worst; the HICS 203, weather reports
+  and CSV are also wider now.
+- **HICS 203 is readable.** Its cell widths are given in inches, and the viewer had turned
+  each one into a full-page width, so all but one column were squeezed to a letter wide.
+  Only page-wide widths are widened now, column widths become percentages so there is no
+  sideways scroll bar, and the form gets grid lines (FLMsg draws them in a way the viewer
+  can't show).
+- **ICS 309 and Net Log** no longer show a band of thin empty columns down the right side.
+  One row of each layout claims more columns than the form has; the viewer now trims it.
+- **CAP 110** gets grid lines in its communications log (FLMsg draws them in a way the
+  viewer can't show).
+- **No stray sideways scroll bar** on ICS 205A, ICS 206, ICS 216 and HICS 213 (their
+  column widths add up to slightly more than the page).
 - **Plain FLMsg blank messages (`.b2s`) display cleanly.** FLMsg's hidden length
   numbers no longer show, From is the sending station's call sign and DTG the time
   FLMsg recorded (UTC), relaying stations are listed, and the empty Prec/Subject lines

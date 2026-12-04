@@ -16,8 +16,11 @@ The templates in flmsg_forms/ are copied from FLMsg (tools/extract_flmsg_forms.p
 so a form looks the same here as in FLMsg. FLMsg is by David Freese, W1HKJ, and is
 GPL-3.0-or-later like this program.
 """
+import csv
 import html as html_lib
+import io
 import re
+import textwrap
 from pathlib import Path
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / 'flmsg_forms'
@@ -49,7 +52,8 @@ FORMS = {
     'ics309':     {'name': 'ICS 309', 'header': 'ics309', 'ext': ['.309'],
                    'subject': [':inc:', ':net:'], 'dtg': [':dtm:'], 'from': [':opr:', ':pre:']},
     'hics203':    {'name': 'HICS 203', 'header': 'hics203', 'ext': ['.h203'],
-                   'subject': [':inc:'], 'dtg': [':dat:'], 'time': [':tim:'], 'from': [':pre:']},
+                   'subject': [':inc:'], 'dtg': [':dat:'], 'time': [':tim:'], 'from': [':pre:'],
+                   'grid_lines': True},   # its cell lines come from style classes the viewer can't draw
     'hics206':    {'name': 'HICS 206', 'header': 'hics206', 'ext': ['.h206'],
                    'subject': [':1:'], 'dtg': [':2:'], 'time': [':3:'], 'from': []},
     'hics213':    {'name': 'HICS 213', 'header': 'hics213', 'ext': ['.h213'],
@@ -63,6 +67,8 @@ FORMS = {
                    'prec': (':prec:', ['ROUTINE', 'WELFARE', 'PRIORITY', 'EMERGENCY',
                                        'TEST ROUTINE', 'TEST WELFARE', 'TEST PRIORITY', 'TEST EMERGENCY']),
                    'urgent': {'PRIORITY', 'EMERGENCY', 'TEST PRIORITY', 'TEST EMERGENCY'},
+                   'tick_tags': [':svc:'],         # the SVC box (saved as T or F)
+                   'labels': {':svc:': 'SVC (service message)'},
                    'ticked': 'YES', 'not_ticked': ''},
     'iaru':       {'name': 'IARU Message', 'header': 'iaru', 'ext': ['.i2s'],
                    'subject': [':msg:'], 'dtg': [':d1:'], 'time': [':t1:'], 'from': [':fm:', ':sta:'],
@@ -84,9 +90,11 @@ FORMS = {
                    'subject': [':incident:', ':netsb:'], 'dtg': [':dtg:'], 'from': [':fmcall:', ':fmname:'],
                    'prec_text': ':prec:'},
     'mars_army':  {'name': 'MARS Army', 'header': 'mars_army', 'ext': ['.nas'],
-                   'subject': [':subj:', ':text:'], 'dtg': [':dtg:'], 'from': [':fm:'], 'prec_text': ':pre:'},
+                   'subject': [':subj:', ':text:'], 'dtg': [':dtg:'], 'from': [':fm:'], 'prec_text': ':pre:',
+                   'merged': [':subj:']},          # shown inside the text (see _compose)
     'mars_msg':   {'name': 'MARS Message', 'header': 'mars_msg', 'ext': ['.msg'],
-                   'subject': [':subj:', ':text:'], 'dtg': [':dtg:'], 'from': [':fm:'], 'prec_text': ':pre:'},
+                   'subject': [':subj:', ':text:'], 'dtg': [':dtg:'], 'from': [':fm:'], 'prec_text': ':pre:',
+                   'merged': [':de:', ':serno:', ':info:', ':subj:']},   # see _compose
     'nhc_wx':     {'name': 'Hurricane Report', 'header': 'nhc_wx', 'ext': ['.w2s'],
                    'subject': [':city:', ':cmmts:'], 'dtg': [':date:'], 'time': [':time:'], 'from': [':rptsta:'],
                    'tick_tags': [':meas:', ':est:']},
@@ -105,7 +113,8 @@ FORMS = {
                    'prec': (':prec:', ['ROUTINE', 'PRIORITY', 'IMMEDIATE', 'FLASH']),
                    'urgent': {'PRIORITY', 'IMMEDIATE', 'FLASH'}},
     'cap110':     {'name': 'CAP 110', 'header': 'cap110', 'ext': ['.c110f'],
-                   'subject': [':mnbr:', ':sta:'], 'dtg': [':date:'], 'from': [':sta:']},
+                   'subject': [':mnbr:', ':sta:'], 'dtg': [':date:'], 'from': [':sta:'],
+                   'grid_lines': True},   # a log grid drawn by style classes
     'f126':       {'name': 'RAFAC F126', 'header': 'f126', 'ext': ['.f126f'],
                    'subject': [':subj:', ':msgtxt:'], 'dtg': [':dtm:'], 'from': [':from:'],
                    'prec': (':prec:', ['ROUTINE', 'PRIORITY', 'IMMEDIATE', 'FLASH']),
@@ -254,8 +263,52 @@ def is_ticked(fields, tag):
     return tag in getattr(fields, 'ticks', ()) or fields.get(tag, '').strip().upper() in ('1', 'T', 'X', 'YES')
 
 
-def _display_values(key, fields):
-    """Field values as FLMsg shows them (precedence names, ticked boxes)."""
+class RawHTML(str):
+    """A value that is already HTML (e.g. the CSV table), so it isn't escaped."""
+
+
+def _wrap(text, width=69, indent=0):
+    """Wrap each line at `width` characters, like FLMsg's MARS layouts (later lines of
+    a wrapped line indented by `indent` spaces)."""
+    out = []
+    for line in text.rstrip().split('\n'):
+        out += textwrap.wrap(line, width, subsequent_indent=' ' * indent,
+                             break_long_words=True, break_on_hyphens=False) or ['']
+    return '\n'.join(out)
+
+
+def _csv_table(text):
+    """FLMsg shows a CSV message as a table."""
+    rows = [r for r in csv.reader(io.StringIO(text.strip('\n'))) if r]
+    if not rows:
+        return RawHTML('')
+    ncols = max(len(r) for r in rows)
+    body = ''.join('<tr>' + ''.join(f'<td>{html_lib.escape(c.replace(chr(9), "     "), quote=False)}</td>'
+                                    for c in r + [''] * (ncols - len(r))) + '</tr>' for r in rows)
+    return RawHTML(f'<table border="1" cellpadding="4" cellspacing="0"><tbody>{body}</tbody></table>')
+
+
+def _compose(key, values, as_html):
+    """Forms where FLMsg builds part of the page from several fields."""
+    if key == 'mars_msg':
+        de, serno, prec = values.get(':de:', ''), values.get(':serno:', ''), values.get(':pre:', '')
+        if de:      # 'DE <station> <serial, 4 digits>' on the line above the precedence
+            values[':pre:'] = f"DE {de} {serno.zfill(4) if serno else ''}".rstrip() + '\n' + prec
+        if values.get(':info:'):
+            values[':to:'] = values.get(':to:', '') + '\nINFO ' + values[':info:']
+    if key in ('mars_msg', 'mars_army'):
+        text = _wrap(values.get(':text:', ''))
+        if values.get(':subj:'):
+            text = _wrap('SUBJ: ' + values[':subj:'], 69, 6) + '\n' + text
+        values[':text:'] = text
+    if key == 'csvform' and as_html:
+        values[':mg:'] = _csv_table(values.get(':mg:', ''))
+    return values
+
+
+def _display_values(key, fields, as_html=False):
+    """Field values as FLMsg shows them (precedence names, ticked boxes, and the
+    pieces FLMsg puts together for some forms)."""
     info = FORMS.get(key, {})
     values = dict(fields)
     prec = info.get('prec')
@@ -267,7 +320,7 @@ def _display_values(key, fields):
     ticked, not_ticked = info.get('ticked', TICKED), info.get('not_ticked', NOT_TICKED)
     for tag in set(getattr(fields, 'ticks', ())) | set(info.get('tick_tags', ())):
         values[tag] = ticked if is_ticked(fields, tag) else not_ticked
-    return values
+    return _compose(key, values, as_html)
 
 
 def precedence(key, fields):
@@ -343,7 +396,7 @@ def _fill(template, values, as_html, tick_tags=()):
         if tag == ':TITLE:':
             return tag
         text = values.get(tag, '')
-        if as_html:
+        if as_html and not isinstance(text, RawHTML):
             text = html_lib.escape(text, quote=False).replace('\n', '<br>')
         return text
     return _PLACEHOLDER.sub(value_for, template)
@@ -351,24 +404,68 @@ def _fill(template, values, as_html, tick_tags=()):
 
 def _extra_fields(key, fields):
     """Fields in the message that the FLMsg layout doesn't show (so nothing is lost)."""
-    used = set(_PLACEHOLDER.findall(_template(key, 'html')))
+    used = set(_PLACEHOLDER.findall(_template(key, 'html'))) | set(FORMS.get(key, {}).get('merged', ()))
     return [(tag, value) for tag, value in _display_values(key, fields).items()
             if tag not in used and value.strip()]
 
 
+def _template_for(key, kind, fields):
+    """The form's layout, with FLMsg's own small changes for this message."""
+    template = _template(key, kind)
+    if key == 'mars_army' and not fields.get(':info:', '').strip():
+        template = re.sub(r'^INFO :info:[ \t]*\n', '', template, flags=re.MULTILINE)   # FLMsg drops it
+    return template
+
+
 def form_html(key, fields, title=''):
     """The full FLMsg-style HTML page for a message (for View Form / Save HTML)."""
-    page = _fill(_template(key, 'html'), _display_values(key, fields), True,
+    page = _fill(_template_for(key, 'html', fields), _display_values(key, fields, True), True,
                  FORMS.get(key, {}).get('tick_tags', ()))
     extra = _extra_fields(key, fields)
     if extra:
-        rows = ''.join(f'<tr><td valign="top"><b>{html_lib.escape(t.strip(":"))}</b></td>'
+        labels = FORMS.get(key, {}).get('labels', {})
+        rows = ''.join(f'<tr><td valign="top"><b>{html_lib.escape(labels.get(t, t.strip(":")))}</b></td>'
                        f'<td>{html_lib.escape(v, quote=False).replace(chr(10), "<br>")}</td></tr>'
                        for t, v in extra)
         block = f'<p><b>Other fields in this message</b></p><table border="1" cellpadding="3" cellspacing="0">{rows}</table>'
         page = re.sub(r'(</body>)', block + r'\1', page, count=1, flags=re.IGNORECASE) \
             if re.search(r'</body>', page, re.IGNORECASE) else page + block
     return page.replace(':TITLE:', html_lib.escape(title))
+
+
+def _fix_overlong_rows(body):
+    """Some FLMsg layouts have a row whose cells span more columns than the rest of the
+    table (ICS 309 and Net Log: 10 + 20 in a 20-column table). A browser hides this, but
+    the viewer adds the extra columns as thin empty stripes. Shorten such rows' last cell
+    so every row spans the same number of columns as most rows do."""
+    span = re.compile(r'colspan\s*=\s*"?(\d+)"?', re.IGNORECASE)
+
+    def fix_table(tm):
+        table = tm.group(0)
+        if re.search(r'<table\b', table[6:], re.IGNORECASE):
+            return table            # nested tables: leave alone
+        rows = re.findall(r'<tr\b.*?(?=<tr\b|</table>)', table, re.IGNORECASE | re.DOTALL)
+
+        def width(row):
+            cells = re.findall(r'<t[dh]\b[^>]*>', row, re.IGNORECASE)
+            return sum(int(span.search(c).group(1)) if span.search(c) else 1 for c in cells), cells
+        totals = [width(r)[0] for r in rows]
+        if not totals:
+            return table
+        usual = max(set(totals), key=totals.count)
+        for row, total in zip(rows, totals):
+            if total <= usual:
+                continue
+            cells = width(row)[1]
+            last = cells[-1]
+            m = span.search(last)
+            if not m or int(m.group(1)) - (total - usual) < 1:
+                continue
+            new_last = span.sub(f'colspan={int(m.group(1)) - (total - usual)}', last, count=1)
+            fixed = row[::-1].replace(last[::-1], new_last[::-1], 1)[::-1]
+            table = table.replace(row, fixed, 1)
+        return table
+    return re.sub(r'<table\b.*?</table>', fix_table, body, flags=re.IGNORECASE | re.DOTALL)
 
 
 def form_body(key, fields):
@@ -387,8 +484,42 @@ def form_body(key, fields):
     def page_width(m):     # only page-wide tables (500px or more) become 100%
         return 'width="100%"' if int(re.sub(r'\D', '', m.group(1))) >= 500 else m.group(0)
     body = re.sub(r'width\s*=\s*' + fixed, page_width, body, flags=re.IGNORECASE)
-    body = re.sub(r'width\s*:\s*(?:\d{4,}|[5-9]\d\d)(?:\.\d+)?px|width\s*:\s*\d+(?:\.\d+)?(?:in|cm)',
-                  'width:100%', body, flags=re.IGNORECASE)
+
+    def page_style_width(m):   # same for widths in a style: only page-wide ones (as px, in, cm)
+        size, unit = float(m.group(1)), m.group(2).lower()
+        page_wide = {'px': 500, 'in': 6, 'cm': 15}[unit]
+        return 'width:100%' if size >= page_wide else m.group(0)
+    body = re.sub(r'width\s*:\s*(\d+(?:\.\d+)?)\s*(px|in|cm)', page_style_width, body, flags=re.IGNORECASE)
+    # Qt's viewer ignores a width given only in a style (style="WIDTH: 100%", as in the
+    # Radiogram), which squeezed the form to a narrow strip: copy it to a width attribute
+    def style_width(m):
+        tag = m.group(0)
+        width = re.search(r'width\s*:\s*(\d+%)', tag, re.IGNORECASE)
+        if not width or re.search(r'\swidth\s*=', tag, re.IGNORECASE):
+            return tag
+        return tag[:-1] + f' width="{width.group(1)}">'
+    body = re.sub(r'<(?:table|td|th)\b[^>]*>', style_width, body, flags=re.IGNORECASE)
+    # Column widths in pixels (HICS 203: 302 + 165 + 153 + 287) are wider than the pane
+    # with its padding, which adds a sideways scroll bar: turn them into percentages
+    def colgroup_percent(m):
+        group = m.group(0)
+        widths = [int(w) for w in re.findall(r'<col\b[^>]*\swidth\s*=\s*"?(\d+)"?(?![\d%])', group, re.IGNORECASE)]
+        total = sum(widths)
+        if not total:
+            return group
+        return re.sub(r'(<col\b[^>]*\swidth\s*=\s*)"?(\d+)"?(?![\d%])',
+                      lambda c: f'{c.group(1)}"{int(c.group(2)) * 100 // total}%"', group, flags=re.IGNORECASE)
+    body = re.sub(r'<colgroup\b.*?</colgroup>', colgroup_percent, body, flags=re.IGNORECASE | re.DOTALL)
+    body = _fix_overlong_rows(body)
+    # Column percentages that add up to a little over 100% (ICS 205A, 206, 216, HICS 213)
+    # gave a 1-2 pixel sideways scroll bar: let full-width tables use 99%
+    body = re.sub(r'(<table\b[^>]*\swidth\s*=\s*)"?100%"?', r'\1"99%"', body, flags=re.IGNORECASE)
+    # Forms whose cell lines are drawn by style classes (which the viewer can't show):
+    # give their tables ordinary grid lines instead
+    if FORMS.get(key, {}).get('grid_lines'):
+        body = re.sub(r'(<table\b[^>]*?)\sborder\s*=\s*"?0"?', r'\1 border="1"', body, flags=re.IGNORECASE)
+        body = re.sub(r'<table\b(?![^>]*\sborder\s*=)', '<table border="1"', body, flags=re.IGNORECASE)
+        body = re.sub(r'(<table\b[^>]*?)\scellpadding\s*=\s*"?0"?', r'\1 cellpadding="3"', body, flags=re.IGNORECASE)
     # Text FLMsg hides by colouring it white (a template version mark in Severe Weather)
     # would show once colours are dropped, so remove it first
     body = re.sub(r'<span[^>]*color\s*:\s*(?:white|#fff(?:fff)?)\b[^>]*>.*?</span>', '', body,
@@ -401,5 +532,5 @@ def form_body(key, fields):
 
 def form_text(key, fields):
     """The form as plain text, using FLMsg's text layout."""
-    return _fill(_template(key, 'txt'), _display_values(key, fields), False,
+    return _fill(_template_for(key, 'txt', fields), _display_values(key, fields), False,
                  FORMS.get(key, {}).get('tick_tags', ()))
