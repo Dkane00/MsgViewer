@@ -139,6 +139,10 @@ Made on the `all-forms` branch.
   "High" priority show in red, with the precedence in the Prec column.
 - **Filters window** lists the form types in groups (AmRRON / Custom, ICS, HICS, Ham,
   MARS, Weather, CAP / RAFAC) in a scrolling box that fits a small screen.
+- **Tick boxes show as real boxes** (☒ ticked, ☐ not ticked) in the Severe Weather, Storm
+  and Hurricane Reports and in HICS 213. FLMsg saves them in several ways (`1`, `T`, or left
+  out when unticked) and its layouts draw them between bars, which showed as `|1|` and `||`.
+  A hidden FLMsg version number at the bottom of the Severe Weather form no longer shows.
 - **Plain FLMsg blank messages (`.b2s`) display cleanly.** FLMsg's hidden length
   numbers no longer show, From is the sending station's call sign and DTG the time
   FLMsg recorded (UTC), relaying stations are listed, and the empty Prec/Subject lines

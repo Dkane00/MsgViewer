@@ -26,6 +26,10 @@ TEMPLATE_DIR = Path(__file__).resolve().parent / 'flmsg_forms'
 # 'prec' = (field, list of names by number) for forms whose precedence is saved as a
 # number; 'urgent' = the precedence names shown as priority (red) in the list.
 # 'from' / 'subject' / 'dtg' = fields used for the list columns (first one that has a value).
+# 'tick_tags' = tick boxes. FLMsg saves them in different ways (':tag: T', ':tag:1 T' or
+# ':tag:1 1', and leaves unticked ones out), and some layouts draw them as |x| or [x];
+# here they are all shown as a real box, ticked or not ('ticked' / 'not_ticked' override
+# the box for forms whose FLMsg layout writes words such as YES instead).
 FORMS = {
     'ics203':     {'name': 'ICS 203', 'header': 'ics203', 'ext': ['.203'],
                    'subject': [':inc:'], 'dtg': [':dat:'], 'time': [':tim:'], 'from': [':pre:']},
@@ -34,7 +38,8 @@ FORMS = {
     'ics205a':    {'name': 'ICS 205A', 'header': 'ics205a', 'ext': ['.25a'],
                    'subject': [':inc:'], 'dtg': [':dtm:'], 'from': [':pre:']},
     'ics206':     {'name': 'ICS 206', 'header': 'ics206', 'ext': ['.206'],
-                   'subject': [':nam:'], 'dtg': [':dat:'], 'time': [':tim:'], 'from': [':prep:']},
+                   'subject': [':nam:'], 'dtg': [':dat:'], 'time': [':tim:'], 'from': [':prep:'],
+                   'ticked': 'YES', 'not_ticked': ''},    # FLMsg writes YES in these table cells
     'ics213':     {'name': 'ICS 213', 'header': 'ics213', 'ext': ['.213'],
                    'subject': [':sb:', ':inc:'], 'dtg': [':d1:'], 'time': [':t1:'], 'from': [':fm:']},
     'ics214':     {'name': 'ICS 214', 'header': 'ics214', 'ext': ['.214'],
@@ -49,7 +54,8 @@ FORMS = {
                    'subject': [':1:'], 'dtg': [':2:'], 'time': [':3:'], 'from': []},
     'hics213':    {'name': 'HICS 213', 'header': 'hics213', 'ext': ['.h213'],
                    'subject': [':8:'], 'dtg': [':3:'], 'time': [':4:'], 'from': [':1:'],
-                   'urgent_ticks': [':7a:']},          # "High" priority ticked
+                   'urgent_ticks': [':7a:'],           # "High" priority ticked
+                   'tick_tags': [':5a:', ':5b:', ':5c:', ':6a:', ':6b:', ':7a:', ':7b:', ':7c:']},
     'hics214':    {'name': 'HICS 214', 'header': 'hics214', 'ext': ['.h214'],
                    'subject': [':1:'], 'dtg': [':2:'], 'from': [':7:']},
     'radiogram':  {'name': 'Radiogram', 'header': 'radiogram', 'ext': ['.m2s'],
@@ -83,13 +89,17 @@ FORMS = {
                    'subject': [':subj:', ':text:'], 'dtg': [':dtg:'], 'from': [':fm:'], 'prec_text': ':pre:'},
     'nhc_wx':     {'name': 'Hurricane Report', 'header': 'nhc_wx', 'ext': ['.w2s'],
                    'subject': [':city:', ':cmmts:'], 'dtg': [':date:'], 'time': [':time:'], 'from': [':rptsta:'],
-                   'ticked': 'X', 'not_ticked': ' '},
+                   'tick_tags': [':meas:', ':est:']},
     'severe_wx':  {'name': 'Severe Weather', 'header': 'severe_wx', 'ext': ['.s2s'],
                    'subject': [':city:', ':county:', ':narrative:'], 'dtg': [':date:'], 'time': [':time:'], 'from': [],
-                   'ticked': 'X', 'not_ticked': ' '},
+                   'tick_tags': [':exact:', ':not_exact:', ':tornado:', ':funnel_cloud:', ':wall_cloud:',
+                                 ':hail:', ':high_wind:', ':measured:', ':estimated:', ':flood:',
+                                 ':flash_flood:', ':other:', ':dmg_yes:', ':dmg_no:', ':inj_yes:', ':inj_no:']},
     'storm_wx':   {'name': 'Storm Report', 'header': 'storm_wx', 'ext': ['.fstm2s'],
                    'subject': [':location:', ':county:', ':details:'], 'dtg': [':date:'], 'time': [':time:'],
-                   'from': [':o_name:'], 'ticked': 'X', 'not_ticked': ' '},
+                   'from': [':o_name:'],
+                   'tick_tags': [':tornado:', ':hail:', ':high_wind:', ':flood:', ':damage:', ':snow:',
+                                 ':f_rain:', ':h_rain:']},
     'cap105':     {'name': 'CAP 105', 'header': 'cap105', 'ext': ['.c105f'],
                    'subject': [':subj:', ':msgtxt:'], 'dtg': [':dtm:'], 'from': [':from:'],
                    'prec': (':prec:', ['ROUTINE', 'PRIORITY', 'IMMEDIATE', 'FLASH']),
@@ -236,6 +246,14 @@ def blank_summary(fields, header):
     return {'from': sender, 'subject': subject, 'dtg': when}
 
 
+TICKED, NOT_TICKED = '\u2612', '\u2610'     # ☒ and ☐
+
+
+def is_ticked(fields, tag):
+    """True if tick box `tag` is ticked, whichever way FLMsg saved it."""
+    return tag in getattr(fields, 'ticks', ()) or fields.get(tag, '').strip().upper() in ('1', 'T', 'X', 'YES')
+
+
 def _display_values(key, fields):
     """Field values as FLMsg shows them (precedence names, ticked boxes)."""
     info = FORMS.get(key, {})
@@ -246,9 +264,9 @@ def _display_values(key, fields):
             values[prec[0]] = prec[1][int(values[prec[0]])]
         except (ValueError, IndexError):
             pass
-    ticks = getattr(fields, 'ticks', set())
-    for tag in ticks:
-        values[tag] = info.get('ticked', 'X')
+    ticked, not_ticked = info.get('ticked', TICKED), info.get('not_ticked', NOT_TICKED)
+    for tag in set(getattr(fields, 'ticks', ())) | set(info.get('tick_tags', ())):
+        values[tag] = ticked if is_ticked(fields, tag) else not_ticked
     return values
 
 
@@ -260,7 +278,7 @@ def precedence(key, fields):
     if 'prec_text' in info:
         return fields.get(info['prec_text'], '').strip().upper()
     if 'urgent_ticks' in info:
-        return 'HIGH' if any(t in getattr(fields, 'ticks', ()) for t in info['urgent_ticks']) else ''
+        return 'HIGH' if any(is_ticked(fields, t) for t in info['urgent_ticks']) else ''
     return ''
 
 
@@ -310,12 +328,15 @@ def _template(key, kind):
 _PLACEHOLDER = re.compile(r':[A-Za-z0-9_\[\]]+(?: [A-Za-z0-9_\[\]]+)?:')
 
 
-def _fill(template, values, as_html):
+def _fill(template, values, as_html, tick_tags=()):
     """Put each value in place of its :tag: (in one pass, so a value that happens
     to contain something like ':to:' is never replaced again). Fields that weren't
-    filled in are left blank, like FLMsg does."""
+    filled in are left blank, like FLMsg does. Tick boxes that FLMsg's layout draws
+    between bars or brackets (|x| or [x]) lose the bars, since they get a real box."""
     if not template:
         return ''
+    for tag in tick_tags:
+        template = re.sub(r'[|\[]\s*' + re.escape(tag) + r'\s*[|\]]', tag, template)
 
     def value_for(m):
         tag = m.group(0)
@@ -337,7 +358,8 @@ def _extra_fields(key, fields):
 
 def form_html(key, fields, title=''):
     """The full FLMsg-style HTML page for a message (for View Form / Save HTML)."""
-    page = _fill(_template(key, 'html'), _display_values(key, fields), True)
+    page = _fill(_template(key, 'html'), _display_values(key, fields), True,
+                 FORMS.get(key, {}).get('tick_tags', ()))
     extra = _extra_fields(key, fields)
     if extra:
         rows = ''.join(f'<tr><td valign="top"><b>{html_lib.escape(t.strip(":"))}</b></td>'
@@ -367,6 +389,10 @@ def form_body(key, fields):
     body = re.sub(r'width\s*=\s*' + fixed, page_width, body, flags=re.IGNORECASE)
     body = re.sub(r'width\s*:\s*(?:\d{4,}|[5-9]\d\d)(?:\.\d+)?px|width\s*:\s*\d+(?:\.\d+)?(?:in|cm)',
                   'width:100%', body, flags=re.IGNORECASE)
+    # Text FLMsg hides by colouring it white (a template version mark in Severe Weather)
+    # would show once colours are dropped, so remove it first
+    body = re.sub(r'<span[^>]*color\s*:\s*(?:white|#fff(?:fff)?)\b[^>]*>.*?</span>', '', body,
+                  flags=re.IGNORECASE | re.DOTALL)
     # Colours: drop FLMsg's backgrounds and text colours (they clash with Dark theme)
     body = re.sub(r'\s(?:bgcolor|color)\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)', '', body, flags=re.IGNORECASE)
     body = re.sub(r'(?<![-\w])(?:background(?:-color)?|color)\s*:\s*[^;"}]+;?', '', body, flags=re.IGNORECASE)
@@ -375,4 +401,5 @@ def form_body(key, fields):
 
 def form_text(key, fields):
     """The form as plain text, using FLMsg's text layout."""
-    return _fill(_template(key, 'txt'), _display_values(key, fields), False)
+    return _fill(_template(key, 'txt'), _display_values(key, fields), False,
+                 FORMS.get(key, {}).get('tick_tags', ()))
