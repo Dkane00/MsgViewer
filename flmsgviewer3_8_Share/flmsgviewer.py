@@ -1,6 +1,5 @@
 import sys
 import os
-import shlex
 import subprocess
 import shutil
 import time
@@ -28,6 +27,7 @@ from tag_manager import TagManager
 from custom_theme_dialog import CustomThemeDialog
 from seen_messages import SeenMessages
 from form_types import detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type
+from pgp_utils import PGPUtils, SignatureViewer
 import re
 import webbrowser
 
@@ -412,6 +412,15 @@ class FileViewerApp(QMainWindow):
         self.current_file_path = None
         self.has_sig_k2s = False
         self.has_kleopatra = False
+        # Built-in signature checking/signing uses GnuPG directly (idea and first
+        # version by KD9DSS). Kleopatra is now optional.
+        self.gpg_path = PGPUtils.find_gpg()
+        self.signing_keys = PGPUtils.get_private_keys() if self.gpg_path else []
+        self.sig_result = None          # SignatureResult for the selected message
+        self.sig_flash_on = False
+        self.sig_flash_timer = QTimer(self)
+        self.sig_flash_timer.setInterval(500)
+        self.sig_flash_timer.timeout.connect(self._flash_sig_button)
         script_dir = os.path.dirname(os.path.abspath(__file__))
         self.notes_dir = os.path.join(script_dir, "MyNotesAnnotations")
         os.makedirs(self.notes_dir, exist_ok=True)
@@ -452,9 +461,8 @@ class FileViewerApp(QMainWindow):
             if self.settings_load_error and 'No such file or directory' not in self.settings_load_error:
                 self.set_status("Couldn't load settings: using defaults", 'error')
                 self._show_error_dialog("Error", f"Unable to load settings: {self.settings_load_error}")
-            if not self.has_kleopatra:
-                self._kleopatra_warned = True
-                self.set_status("Kleopatra not installed: signature checking is off", 'warning')
+            if not self.gpg_path and not self.has_kleopatra:
+                self.set_status("GnuPG not found: signature checking and signing are off", 'warning')
 
     # How long each kind of status message stays (milliseconds; 0 = until the next message)
     STATUS_TIMEOUTS = {'info': 5000, 'new': 15000, 'warning': 30000, 'error': 0}
@@ -551,7 +559,7 @@ class FileViewerApp(QMainWindow):
     def initUI(self):
         self.setGeometry(100, 100, 1000, 750)  # first-run size; later runs restore the saved size
         # Original author first; this copy's changes credited after (see CREDITS.md)
-        self.setWindowTitle("Flmsg Viewer v3.8.0 by KD9DSS \u2014 UI updates by W6MZT")
+        self.setWindowTitle("Flmsg Viewer v3.9.2 by KD9DSS \u2014 updates by W6MZT")
         try:
             self.setWindowIcon(QIcon('app_icon.png'))
         except Exception as e:
@@ -621,24 +629,28 @@ class FileViewerApp(QMainWindow):
 
     def create_styled_button(self, text, color):
         button = QPushButton(text)
-        button.setStyleSheet(f"""
+        button.setStyleSheet(self._button_stylesheet(color))
+        return button
+
+    def _button_stylesheet(self, color, text_color=None, hover=None):
+        """The normal button look, in the given background colour."""
+        return (f"""
             QPushButton {{
                 background-color: {color};
-                color: {AppTheme.COLORS['button_fg']};
+                color: {text_color or AppTheme.COLORS['button_fg']};
                 font-weight: bold;
                 border: 3px solid {AppTheme.COLORS['border']};
                 padding: 2px 4px;
                 min-width: 60px;
             }}
             QPushButton:hover {{
-                background-color: {AppTheme.COLORS['primary_hover']};
+                background-color: {hover or AppTheme.COLORS['primary_hover']};
             }}
             QPushButton:disabled {{
                 background-color: {AppTheme.COLORS['disabled_bg']};
                 color: {AppTheme.COLORS['disabled_fg']};
             }}
         """)
-        return button
 
     def _create_directory_display(self):
         self.directory_list_label = QLabel('Selected Directories:')
@@ -718,14 +730,14 @@ class FileViewerApp(QMainWindow):
 
         # Buttons for the selected message
         self.main_button_layout = QHBoxLayout()
-        self.verify_sig_button = self.create_styled_button('Verify Sig', AppTheme.COLORS['primary'])
+        self.verify_sig_button = self.create_styled_button('View Signature', AppTheme.COLORS['primary'])
         self.verify_sig_button.clicked.connect(self.verify_signature)
-        self.verify_sig_button.setToolTip(
-            "Verify file signature with Kleopatra" if self.has_kleopatra else
-            "Kleopatra required for signature verification"
-        )
         self.verify_sig_button.setEnabled(False)
         self.main_button_layout.addWidget(self.verify_sig_button)
+        self.sign_button = self.create_styled_button('Sign', AppTheme.COLORS['primary'])
+        self.sign_button.clicked.connect(self.sign_current_message)
+        self.sign_button.setEnabled(False)
+        self.main_button_layout.addWidget(self.sign_button)
         self.view_form_button = self.create_styled_button('View Form', AppTheme.COLORS['primary'])
         self.view_form_button.clicked.connect(self.view_form_in_browser)
         self.view_form_button.setToolTip("Open the selected form in the default web browser")
@@ -1553,15 +1565,7 @@ class FileViewerApp(QMainWindow):
     def update_note_button_state(self):
         """Enable the message buttons to match the selected message."""
         has_file = bool(self.current_file_path)
-        self.verify_sig_button.setEnabled(has_file and self.has_sig_k2s and self.has_kleopatra)
-        self.verify_sig_button.setToolTip(
-            "Verify file signature with Kleopatra" if self.has_kleopatra else
-            "Kleopatra required for signature verification"
-        )
-        if has_file and self.has_sig_k2s and not self.has_kleopatra and not getattr(self, '_kleopatra_warned', False):
-            # Say it once per session, not on every click of a signed message
-            self._kleopatra_warned = True
-            self.set_status("Kleopatra not found: select its path (Verify Sig) to check signatures.", 'warning')
+        self._update_signature_buttons(has_file)
         self.view_form_button.setEnabled(has_file)
         self.save_html_button.setEnabled(has_file)
         self._update_note_status()
@@ -1569,6 +1573,7 @@ class FileViewerApp(QMainWindow):
     def _show_no_message(self):
         self.current_file_path = None
         self.has_sig_k2s = False
+        self.sig_result = None
         self.text_content.clear()
         self.load_note()
         self.update_note_button_state()
@@ -2176,39 +2181,167 @@ class FileViewerApp(QMainWindow):
             self.set_status("Couldn't save the HTML file", 'error')
             self._show_error_dialog("Error", f"Failed to save HTML file: {e}")
 
+    # ----- PGP signatures -------------------------------------------------
+    # Checking and signing use GnuPG directly (pgp_utils.py, first written by
+    # KD9DSS for 3.9.2). Kleopatra is still offered if it's installed.
+
+    def _check_signature(self):
+        """Check the selected message's signature and tell the user the result."""
+        self.sig_result = None
+        if not (self.current_file_path and self.has_sig_k2s and self.gpg_path):
+            return
+        self.sig_result = PGPUtils.verify_signature(self.current_file_path)
+        level = {'valid': 'info', 'bad': 'error', 'no_key': 'warning'}.get(self.sig_result.status, 'warning')
+        self.set_status(self.sig_result.summary, level)
+
+    def _update_signature_buttons(self, has_file):
+        """View Signature: normal when valid, amber when the sender's key is missing,
+        flashing red when the message was changed after signing, off when unsigned.
+        Sign: on for unsigned messages when you have a signing key."""
+        self.sig_flash_timer.stop()
+        c = AppTheme.COLORS
+        result = self.sig_result
+        signed = has_file and self.has_sig_k2s
+        self.verify_sig_button.setStyleSheet(self._button_stylesheet(c['primary']))
+        if not signed:
+            self.verify_sig_button.setEnabled(False)
+            self.verify_sig_button.setToolTip("This message isn't signed" if has_file else "")
+        elif result is None:
+            # No GnuPG: Kleopatra can still be used (or its path chosen)
+            self.verify_sig_button.setEnabled(True)
+            self.verify_sig_button.setToolTip(
+                "Check the signature in Kleopatra" if self.has_kleopatra else
+                "GnuPG not found: install GnuPG (Gpg4win on Windows) or choose Kleopatra")
+        else:
+            self.verify_sig_button.setEnabled(True)
+            self.verify_sig_button.setToolTip(result.summary + "\nClick for details")
+            if result.status == 'bad':
+                self.sig_flash_on = False
+                self._flash_sig_button()
+                self.sig_flash_timer.start()
+            elif result.status in ('no_key', 'error'):
+                self.verify_sig_button.setStyleSheet(self._button_stylesheet(
+                    c['filter_on'], AppTheme.readable_text_on(c['filter_on']), c['filter_on_hover']))
+
+        can_sign = has_file and not signed and bool(self.gpg_path)
+        self.sign_button.setEnabled(can_sign)
+        if not self.gpg_path:
+            self.sign_button.setToolTip("Signing needs GnuPG (Gpg4win on Windows)")
+        elif signed:
+            self.sign_button.setToolTip("This message is already signed")
+        else:
+            self.sign_button.setToolTip("Save a signed copy of this message (your PGP key)")
+
+    def _flash_sig_button(self):
+        """Alternate the View Signature button between two reds (tampered message)."""
+        self.sig_flash_on = not self.sig_flash_on
+        red = AppTheme.COLORS['flash_red'] if self.sig_flash_on else AppTheme.COLORS['danger']
+        self.verify_sig_button.setStyleSheet(self._button_stylesheet(red, '#FFFFFF', red))
+
     def verify_signature(self):
-        if not self.has_kleopatra or not self.kleopatra_path:
-            self.show_styled_message("Kleopatra not found. Please select the Kleopatra executable path.", 10000, "#CC0000")
-            self.kleopatra_path = self._choose_kleopatra_path()
-            if not self.kleopatra_path:
-                self.show_styled_message("Kleopatra path not set", 10000, "#CC0000")
-                return
-            self.has_kleopatra = True
-        if not self.current_file_path or not self.has_sig_k2s:
-            self.show_styled_message("Signature verification failed: No verifiable signature found.", 10000, "#CC0000")
+        """View Signature button: show the result, or fall back to Kleopatra."""
+        if not self.current_file_path:
             return
         if not Path(self.current_file_path).exists():
-            print(f"File not found: {self.current_file_path}")
-            self.show_styled_message("Signature verification failed: File not found. Please ensure the file exists.", 10000, "#CC0000")
+            self.set_status("The message file no longer exists", 'error')
             return
-        quoted_file_path = shlex.quote(self.current_file_path)
-        command = [self.kleopatra_path, "--verify", quoted_file_path]
-        print(f"Attempting to verify: {self.current_file_path}")
-        print(f"Executing command: {' '.join(command)}")
-        try:
-            result = subprocess.run(command, check=True, capture_output=True, text=True)
-            print(f"Kleopatra output: {result.stdout}")
-            self.show_styled_message(f"Opened {Path(self.current_file_path).name} in Kleopatra for verification", 8000, "#000000")
-        except subprocess.CalledProcessError as e:
-            print(f"Kleopatra failed: {e}\nError output: {e.stderr}")
-            self.show_styled_message("Signature verification failed: File not accessible. Check the file path and permissions.", 10000, "#CC0000")
-        except FileNotFoundError as e:
-            print(f"FileNotFoundError: {e}")
-            self.show_styled_message("Kleopatra executable not found. Please check the path.", 10000, "#CC0000")
+        if self.gpg_path:
+            self._check_signature()          # the file may have changed since it was selected
+            self._update_signature_buttons(True)
+            dialog = SignatureViewer(
+                self.current_file_path, self, result=self.sig_result,
+                open_in_kleopatra=self._open_in_kleopatra if self.has_kleopatra else None)
+            dialog.exec_()
+            return
+        if not self.has_kleopatra or not self.kleopatra_path:
+            self.set_status("GnuPG not found: select Kleopatra to check signatures", 'warning')
+            self.kleopatra_path = self._choose_kleopatra_path()
+            if not self.kleopatra_path:
+                return
+            self.has_kleopatra = True
+        self._open_in_kleopatra()
 
-          
-            
-            
+    def _open_in_kleopatra(self):
+        """Open the selected message in Kleopatra without waiting for it to close."""
+        if not (self.kleopatra_path and self.current_file_path):
+            return
+        try:
+            subprocess.Popen([self.kleopatra_path, "--verify", self.current_file_path])
+            self.set_status(f"Opened {Path(self.current_file_path).name} in Kleopatra")
+        except OSError as e:
+            self.set_status("Couldn't start Kleopatra", 'error')
+            self._show_error_dialog("Kleopatra", f"Couldn't start Kleopatra:\n{e}")
+
+    def sign_current_message(self):
+        """Sign button: save a clear-signed copy of the selected message."""
+        if not self.current_file_path:
+            return
+        path = Path(self.current_file_path)
+        if PGPUtils.file_has_pgp_signature(path):
+            self.set_status("This message is already signed", 'warning')
+            return
+        self.signing_keys = PGPUtils.get_private_keys()   # pick up keys added since start-up
+        if not self.signing_keys:
+            self._show_error_dialog(
+                "No Signing Key",
+                "No PGP key that can sign was found in your GnuPG keyring.\n\n"
+                "Create or import your own key first (for example in Kleopatra), then try again.")
+            return
+        key_id = self.signing_keys[0][0]
+        if len(self.signing_keys) > 1:
+            dialog = QDialog(self)
+            dialog.setWindowTitle("Choose Signing Key")
+            layout = QVBoxLayout(dialog)
+            layout.addWidget(QLabel("Sign with which key?"))
+            combo = QComboBox()
+            for fingerprint, user in self.signing_keys:
+                combo.addItem(f"{user}  ({fingerprint[-16:]})", fingerprint)
+            settings = self.load_settings()
+            last = combo.findData(settings.get('last_signing_key'))
+            if last >= 0:
+                combo.setCurrentIndex(last)
+            layout.addWidget(combo)
+            row = QHBoxLayout()
+            row.addStretch()
+            ok = self.create_styled_button("Sign", AppTheme.COLORS['primary'])
+            cancel = self.create_styled_button("Cancel", AppTheme.COLORS['primary'])
+            ok.clicked.connect(dialog.accept)
+            cancel.clicked.connect(dialog.reject)
+            row.addWidget(ok)
+            row.addWidget(cancel)
+            layout.addLayout(row)
+            if dialog.exec_() != QDialog.Accepted:
+                return
+            key_id = combo.currentData()
+
+        settings = self.load_settings()
+        start_dir = settings.get('last_sign_directory') or str(path.parent)
+        if not os.path.isdir(start_dir):
+            start_dir = str(path.parent)
+        suggested = os.path.join(start_dir, f"{path.stem}-sig{path.suffix}")
+        save_path, _ = QFileDialog.getSaveFileName(self, "Save Signed Copy As", suggested)
+        if not save_path:
+            return
+        save_path = Path(save_path)
+        settings = self.load_settings()
+        settings['last_sign_directory'] = str(save_path.parent)
+        settings['last_signing_key'] = key_id
+        self.save_settings(settings)
+
+        self.sign_button.setEnabled(False)
+        self.sign_button.setText("Signing...")
+        QApplication.processEvents()
+        try:
+            success, message = PGPUtils.sign_file(path, save_path, key_id)
+        finally:
+            self.sign_button.setText("Sign")
+            self.update_note_button_state()
+        if success:
+            self.set_status(message, 'new')
+            QTimer.singleShot(300, self._quiet_refresh)
+        else:
+            self.set_status(message, 'error')
+            self._show_error_dialog("Signing Failed", message)
 
     def on_select(self):
         selected_items = self.file_treeview.selectedItems()
@@ -2225,8 +2358,9 @@ class FileViewerApp(QMainWindow):
             return
         self.current_file_path = new_path
         self._mark_opened(new_path)
-        self.has_sig_k2s = self._get_file_signature_status(self.current_file_path)
-        print(f"Selected file: {self.current_file_path}, has_sig_k2s: {self.has_sig_k2s}, has_kleopatra: {self.has_kleopatra}")
+        self.has_sig_k2s = (self._get_file_signature_status(self.current_file_path)
+                            or PGPUtils.file_has_pgp_signature(self.current_file_path))
+        self._check_signature()
         try:
             with open(self.current_file_path, 'r', encoding='latin1', errors='replace') as file:
                 content = file.read().replace('\r\n', '\n').replace('\ufffd', '*')
