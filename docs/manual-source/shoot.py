@@ -113,10 +113,47 @@ def main_tour():
                        ('N5CALL-261201-2000Z-STAT.k2s', 'form_statrep'),
                        ('N7CALL-261126-1200Z-SPOT.k2s', 'form_spotrep')):
         select(name); region([w.text_content], shot)
+    # FLMsg built-in forms and a plain blank message (note hidden, so more of the form shows)
+    w.set_note_panel_open(False)
+    for name, shot in (('N2CALL-261202-1530Z-ICS213.213', 'form_ics213'),
+                       ('N3CALL-261202-1100Z-RADIOGRAM.m2s', 'form_radiogram'),
+                       ('N8CALL-261125-EXERCISE.b2s', 'form_b2s')):
+        select(name); region([w.text_content], shot)
+    w.set_note_panel_open(True)
+    select('N2CALL-261202-1530Z-ICS213.213'); w.view_form_in_browser(); pump()
+    shutil.copy(M + "/app/temp_form.html", M + "/app/temp_ics213.html")
+
+    # PGP signatures: valid, tampered, sender's key missing; the details window for each
+    sig_windows = []
+    def grab_sig(self):
+        self.resize(560, 470); self.show(); pump(); sig_windows.append(self.grab().toImage()); return 1
+    flmsgviewer.SignatureViewer.exec_ = grab_sig
     select('EXAMPLE-NATL-RR-261201-1700Z-BRIEF-sig.k2s')
-    region([w.verify_sig_button, w.view_form_button, w.save_html_button], "message_buttons")
+    region([w.verify_sig_button, w.sign_button, w.view_form_button, w.save_html_button], "message_buttons")
+    w.verify_signature(); save(sig_windows[-1], "sig_valid")
+    select('EXAMPLE-NATL-RR-261124-1700Z-BRIEF-sig.k2s')
+    w.sig_flash_timer.stop()
+    if not w.sig_flash_on:
+        w._flash_sig_button()
+    region([w.verify_sig_button, w.sign_button], "sig_button_tampered")
+    w.verify_signature(); save(sig_windows[-1], "sig_tampered")
+    select('N1CALL-261130-1900Z-NETCHECK.k2s')
+    region([w.verify_sig_button, w.sign_button], "sig_button_unverified")
+    w.verify_signature(); save(sig_windows[-1], "sig_unverified")
+    select('N2CALL-261202-1415Z-ROADCLOSED.k2s')
+    region([w.verify_sig_button, w.sign_button], "sig_button_unsigned")
+    # Sign: the key chooser (two demo keys) - grabbed, then cancelled
+    real_exec = QDialog.exec_
+    def grab_picker(self):
+        if self.windowTitle() == "Choose Signing Key":
+            self.show(); pump(); save(self.grab().toImage(), "sign_choose_key"); return QDialog.Rejected
+        return real_exec(self)
+    QDialog.exec_ = grab_picker
+    w.sign_current_message()
+    QDialog.exec_ = real_exec
 
     # View Form (opened in the browser) and Save to HTML
+    select('EXAMPLE-NATL-RR-261201-1700Z-BRIEF-sig.k2s')
     w.view_form_in_browser(); pump()
     print("view form file:", opened[-1] if opened else None)
 
@@ -150,6 +187,11 @@ def main_tour():
 
     # Filters
     dialog_from_filters(lambda d: None, "filters_window")
+    dialog_from_filters(lambda d: d.resize(d.width(), 1150), "filters_form_types",
+                        crop=lambda d: QRect(d.form_checkboxes['SitRep'].parentWidget().parentWidget()
+                                             .parentWidget().parentWidget().mapTo(d, QPoint(0, 0)),
+                                             d.form_checkboxes['SitRep'].parentWidget().parentWidget()
+                                             .parentWidget().parentWidget().size()).adjusted(-4, -4, 4, 4))
     def busy(d):
         d.highlight_checkbox.setChecked(True)
         d.date_combo.setCurrentText('Last 7 Days'); d.date_combo.activated.emit(2)
@@ -188,7 +230,7 @@ def after_arrival():
     # Status bar kinds
     shots = []
     for level, text in [('info', "Tag 'Weather' added"), ('new', "New message: County Road 7 bridge reopened"),
-                        ('warning', "Kleopatra not installed: signature checking is off"),
+                        ('warning', "Signed, but you don't have the sender's public key"),
                         ('error', "Couldn't save note: permission denied")]:
         w.set_status(text, level); pump(); shots.append(w.statusBar.grab().toImage())
     img = QImage(shots[0].width(), sum(s.height() for s in shots) + 9, QImage.Format_ARGB32); img.fill(QColor('#9E9E9E'))

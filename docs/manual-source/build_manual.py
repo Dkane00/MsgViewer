@@ -47,18 +47,21 @@ body = []
 body.append(h1("About FLMsgViewer"))
 body.append("""
 <p>FLMsgViewer shows the messages you receive with <b>FLMsg</b> and <b>FLAMP</b> in one easy-to-read
-window. It was written by <b>KD9DSS</b> so that, after time away from the radio, you can quickly see
+window. It was created by <b>KD9DSS</b> so that, after time away from the radio, you can quickly see
 what came in and which messages need attention.</p>
 <p>With FLMsgViewer you can:</p>
 <ul>
 <li>see every received message in a sortable, searchable list;</li>
 <li>spot priority messages (red), PGP-signed messages (blue) and new messages (bold) at a glance;</li>
 <li>read AmRRON Blank forms, SitReps, StatReps and SpotReps laid out neatly, with StatRep status colours;</li>
+<li>read <b>every form built into FLMsg</b> (ICS, HICS, Radiogram, IARU, MARS, weather reports, CAP and more)
+laid out the way FLMsg shows it;</li>
 <li>add your own notes and tags to messages, and filter the list by form type, date, tags and more;</li>
-<li>view a message in your web browser, save it as an HTML file, or check its PGP signature with Kleopatra;</li>
+<li>view a message in your web browser or save it as an HTML file;</li>
+<li>check a message's PGP signature, and sign messages yourself, without needing Kleopatra;</li>
 <li>have the list update by itself when new messages arrive.</li>
 </ul>
-<p>This manual covers FLMsgViewer 3.8.0 with the user-interface updates by W6MZT. Screenshots use made-up
+<p>This manual covers FLMsgViewer 3.9.2 by KD9DSS with the updates by W6MZT. Screenshots use made-up
 example messages (callsigns such as N1CALL are placeholders). Your own window will show your messages and
 may look slightly different depending on your computer and the theme you choose.</p>
 """)
@@ -69,12 +72,13 @@ body.append("""
 <ul>
 <li><b>Python 3.8 or newer</b> and <b>PyQt5</b> (the window toolkit the viewer uses).</li>
 <li>FLMsg and/or FLAMP, already set up and saving received messages.</li>
-<li>Optional: <b>Kleopatra</b>, if you want to check PGP signatures on signed messages.</li>
+<li>Optional: <b>GnuPG</b>, to check and make PGP signatures (section 7). It is already installed on most
+Linux systems. <b>Kleopatra</b> is an optional, friendlier window for managing your keys.</li>
 </ul>
 <h2>Linux (Mint, Ubuntu, Debian, Raspberry Pi OS)</h2>
 <ol>
-<li>Install Python, PyQt5 and (optionally) Kleopatra from a terminal:<br>
-<code>sudo apt install python3 python3-pyqt5 kleopatra</code></li>
+<li>Install Python, PyQt5, GnuPG and (optionally) Kleopatra from a terminal:<br>
+<code>sudo apt install python3 python3-pyqt5 gnupg kleopatra</code></li>
 <li>Copy the <code>flmsgviewer3_8_Share</code> folder to your computer, for example into
 <code>~/flmsg-viewer/</code>.</li>
 <li>Start the viewer from that folder:<br>
@@ -90,10 +94,15 @@ launcher, you can run the installer once instead. It installs what is needed and
 <li>Open a Command Prompt and install PyQt5: <code>pip install PyQt5</code></li>
 <li>Copy the <code>flmsgviewer3_8_Share</code> folder to your computer, open a Command Prompt in it, and run:
 <code>python flmsgviewer.py</code></li>
+<li>Optional, for PGP signatures: install <b>Gpg4win</b> from gpg4win.org. It includes GnuPG and
+Kleopatra.</li>
 </ol>
+<h2>Mac</h2>
+<p>Install Python and PyQt5 as on Windows (<code>pip3 install PyQt5</code>). For PGP signatures, install
+<b>GPG Suite</b> or GnuPG from Homebrew.</p>
 """)
 body.append(tip("Leave the viewer running alongside FLMsg and FLAMP. New messages appear in its list by "
-                "themselves (see section 10)."))
+                "themselves (see section 11)."))
 
 body.append(h1("First-time setup"))
 body.append("""
@@ -120,11 +129,11 @@ body.append("""
 <h2>2. The other settings</h2>
 <ul>
 <li><b>Refresh the list automatically when new messages arrive</b>: leave this ticked so new messages show
-up by themselves (section 10).</li>
+up by themselves (section 11).</li>
 <li><b>HTML Save Directory</b>: where <b>Save to HTML</b> puts its files. Click <b>Change</b> to pick another
 folder. The default is a <code>Saved_HTML</code> folder inside the viewer's folder.</li>
-<li><b>Appearance - Theme</b>: Auto, Light, Dark or Custom (section 12).</li>
-<li><b>Clean Up Notes</b>: tidies away notes whose messages have been deleted (section 13).</li>
+<li><b>Appearance - Theme</b>: Auto, Light, Dark or Custom (section 13).</li>
+<li><b>Clean Up Notes</b>: tidies away notes whose messages have been deleted (section 14).</li>
 </ul>
 <h2>3. Apply</h2>
 <p>Click <b>Apply</b>. The viewer reads your folders and fills the message list.</p>
@@ -135,11 +144,11 @@ body.append(img("main_callouts", None, "The main window. The numbers match the l
 body.append("""
 <ol>
 <li><b>Settings, Refresh, Filters</b>: Settings opens the window from section 3. Refresh re-reads your
-folders. Filters narrows the list (section 9).</li>
+folders. Filters narrows the list (section 10).</li>
 <li><b>Search box</b> and message count: type to show only matching messages.</li>
 <li><b>Message list</b>: one row per message. Click a row to read it.</li>
 <li><b>Legend</b>: what the colours, icons and bold text in the list mean.</li>
-<li><b>Message buttons</b>: Verify Sig, View Form and Save to HTML for the selected message.</li>
+<li><b>Message buttons</b>: View Signature, Sign, View Form and Save to HTML for the selected message.</li>
 <li><b>Message view</b>: the selected message, laid out by form type.</li>
 <li><b>Tags and note bar</b>: show or hide the tags and the note, and save or delete the note.</li>
 <li><b>Note box</b>: your own note on this message.</li>
@@ -161,18 +170,20 @@ body.append("""
 <tr><td>Subject</td><td>The subject. For SitReps and StatReps (which have no subject) it shows the state,
 grid square and the start of the narrative. For SpotReps it shows the activity and location.</td></tr>
 <tr><td>DTG</td><td>The date-time group written by the sender.</td></tr>
-<tr><td>Prec / Pin</td><td>Precedence (Routine, Priority, Immediate, Flash), or for a StatRep its map-pin
-colour.</td></tr>
-<tr><td>Form Type</td><td>AmRRON Blank, SitRep, StatRep, SpotRep, B2s Blank, ICS 213, and so on.</td></tr>
+<tr><td>Prec / Pin</td><td>Precedence (for example Routine, Priority, Immediate, Flash, or a Radiogram's
+Welfare and Emergency), or for a StatRep its map-pin colour.</td></tr>
+<tr><td>Form Type</td><td>AmRRON Blank, SitRep, StatRep, SpotRep, B2s Blank, ICS 213, Radiogram, and so on
+(section 6 lists them all).</td></tr>
 <tr><td>Filename</td><td>The message's file name.</td></tr>
 </table>
 <h2>Colours, icons and bold</h2>
 <ul>
 <li><font color="#D00000"><b>Red</b></font> with a red <b>!</b> icon: priority or critical. That means
-precedence above Routine, or a StatRep whose map pin isn't Green.</li>
+precedence above Routine (a Radiogram marked Priority or Emergency, a MARS message that isn't Routine, a
+HICS 213 marked High, and so on), or a StatRep whose map pin isn't Green.</li>
 <li><font color="#0000D0"><b>Blue</b></font>: the message carries a PGP signature.</li>
 <li>Blue <b>tick</b> icon: you have written a note on this message.</li>
-<li><b>Bold</b>: a new message you haven't opened yet (section 10).</li>
+<li><b>Bold</b>: a new message you haven't opened yet (section 11).</li>
 </ul>
 <h2>Sorting and arranging columns</h2>
 <ul>
@@ -194,8 +205,9 @@ body.append("""
 <ul>
 <li><b>AmRRON Blank</b> (5.00), <b>SitRep</b> (5.00), <b>StatRep</b> (5.00 and 5.1) and <b>SpotRep</b>
 (5.00);</li>
-<li><b>B2s Blank</b>;</li>
-<li>other forms (ICS 213, 25a, 309, K2s, W2s, S2s, HTML) are shown as a list of their fields.</li>
+<li>FLMsg's own <b>blank</b> messages (<code>.b2s</code>);</li>
+<li><b>every form built into FLMsg</b>, shown with FLMsg's own layout (below);</li>
+<li>other custom forms (<code>.k2s</code>) and HTML forms are shown as a list of their fields.</li>
 </ul>
 <p>StatRep statuses are coloured <font color="#00A000"><b>Green</b></font>,
 <font color="#C8A000"><b>Yellow</b></font> or <font color="#D00000"><b>Red</b></font>, and a precedence above
@@ -204,14 +216,45 @@ Routine is shown in red.</p>
 body.append(img("form_statrep", None, "A StatRep with coloured statuses."))
 body.append(img("form_spotrep", None, "A SpotRep (SALUTE report)."))
 body.append("""
+<h2>FLMsg's built-in forms</h2>
+<p>Every form that comes with FLMsg is shown laid out the way FLMsg itself shows it, so an ICS-213 looks
+like an ICS-213 and a Radiogram looks like a Radiogram. In the viewer the form follows your Light or Dark
+theme; <b>View Form</b> and <b>Save to HTML</b> show the full form with your note and tags.</p>
+<table width="100%" cellpadding="5" border="1" style="border-collapse: collapse;">
+<tr style="background-color:#E8F5E8;"><th align="left">Group</th><th align="left">Forms (file ending)</th></tr>
+<tr><td>ICS</td><td>203, 205, 205A (<code>.25a</code>), 206, 213, 214, 216, 309</td></tr>
+<tr><td>HICS (hospital)</td><td>203, 206, 213, 214 (<code>.H203</code> and so on)</td></tr>
+<tr><td>Ham</td><td>Radiogram (<code>.m2s</code>), IARU Message (<code>.i2s</code>), Net Log
+(<code>.Fnet</code>), Plaintext (<code>.p2s</code>), CSV (<code>.c2s</code>)</td></tr>
+<tr><td>MARS</td><td>Daily (<code>.mds</code>), IN/EEI (<code>.mis</code>), Net (<code>.mns</code>), Army
+(<code>.nas</code>), Message (<code>.msg</code>)</td></tr>
+<tr><td>Weather</td><td>Hurricane Report (<code>.w2s</code>), Severe Weather (<code>.s2s</code>), Storm
+Report (<code>.fstm2s</code>)</td></tr>
+<tr><td>CAP / RAFAC</td><td>CAP 105 (<code>.c105F</code>), CAP 110 (<code>.c110F</code>), RAFAC F126
+(<code>.f126F</code>)</td></tr>
+</table>
+<p></p>
+""")
+body.append(img("form_ics213", None, "An ICS-213 General Message."))
+body.append(img("form_radiogram", None, "A Radiogram. Its Priority precedence also makes it red in the list."))
+body.append("""
+<p>If a message holds a field that FLMsg's layout doesn't show, the viewer lists it underneath under
+<b>Other fields in this message</b>, so nothing is ever hidden.</p>
+<h2>FLMsg blank messages</h2>
+<p>A plain FLMsg blank message (<code>.b2s</code>) has just one message box. The viewer shows who sent it
+and when (the time FLMsg recorded, in UTC, marked Z), any stations that relayed it, and the message. In the
+list its Subject is the first line of the message.</p>
+""")
+body.append(img("form_b2s", None, "A plain FLMsg blank message."))
+body.append("""
 <h2>The message buttons</h2>
 """)
 body.append(img("message_buttons", None))
 body.append("""
 <ul>
-<li><b>Verify Sig</b>: available for messages with a PGP signature (blue in the list). It hands the message
-to <b>Kleopatra</b>, which tells you whether the signature is valid, using the sender's public key that you
-have imported into Kleopatra. If Kleopatra isn't found, the viewer asks you to point to it.</li>
+<li><b>View Signature</b>: for messages with a PGP signature (blue in the list). Its colour shows the
+result of the signature check, and clicking it shows the details (section 7).</li>
+<li><b>Sign</b>: saves a signed copy of an unsigned message (section 7).</li>
 <li><b>View Form</b>: opens the message in your web browser, with your note and tags underneath. This is
 handy for printing.</li>
 <li><b>Save to HTML</b>: saves the same page as an HTML file in your HTML save folder (section 3), named after
@@ -220,6 +263,7 @@ a message, its note and its tags.</li>
 </ul>
 """)
 body.append(img("view_form", 560, "View Form opens the message in your browser (always in light colours, so it prints well)."))
+body.append(img("view_ics213", 480, "View Form for an ICS-213: FLMsg's full form layout."))
 body.append("""
 <h2>Copying and exporting</h2>
 <p>Right-click inside the message view for:</p>
@@ -229,6 +273,66 @@ body.append("""
 <li><b>Export</b>: saves a copy of the original message file wherever you choose.</li>
 </ul>
 """)
+
+body.append(h1("PGP signatures"))
+body.append("""
+<p>A PGP signature proves who sent a message and that nobody changed it on the way. The viewer checks
+signatures itself, using <b>GnuPG</b> (the program that does PGP signing on Linux, Windows and Mac).
+Kleopatra is no longer needed, but it still works alongside the viewer.</p>
+<p>The checking and signing features were first written by <b>KD9DSS</b> for FLMsgViewer 3.9.2, at the
+request of a user who signs messages with tools other than Kleopatra.</p>
+<h2>Checking a signature</h2>
+<p>When you click a signed message (blue in the list), the viewer checks its signature straight away. The
+result shows in the status bar, and the <b>View Signature</b> button changes colour:</p>
+<table width="100%" cellpadding="5" border="1" style="border-collapse: collapse;">
+<tr style="background-color:#E8F5E8;"><th align="left" width="30%">Button</th><th align="left">Means</th></tr>
+<tr><td><font color="#009900"><b>Green</b></font> (normal)</td><td>The signature is valid: the message
+is from the key's owner and hasn't been changed.</td></tr>
+<tr><td><font color="#D08000"><b>Amber</b></font></td><td>The message is signed, but you don't have the
+sender's public key, so it can't be checked yet.</td></tr>
+<tr><td><font color="#D00000"><b>Flashing red</b></font></td><td>The message was <b>changed after it
+was signed</b>. Don't trust it.</td></tr>
+<tr><td>Grey (greyed out)</td><td>The message isn't signed.</td></tr>
+</table>
+<p></p>
+""")
+body.append(img("message_buttons", None, "A valid signature: View Signature in normal green."))
+body.append(img("sig_button_unverified", None, "Amber: signed, but the sender's public key isn't on your computer."))
+body.append(img("sig_button_tampered", None, "Red (flashing): the message was changed after it was signed."))
+body.append("""
+<p>Click <b>View Signature</b> for the details: who signed it, when, the key's fingerprint and the type of
+key. <b>Copy</b> copies the result, and <b>Open in Kleopatra</b> (shown if Kleopatra is installed) checks
+the message in Kleopatra as well.</p>
+""")
+body.append(img("sig_valid", 400, "A valid signature."))
+body.append(img("sig_tampered", 400, "A message that was changed after signing."))
+body.append(img("sig_unverified", 400, "The sender's public key is missing."))
+body.append("""
+<h2>Getting the sender's public key</h2>
+<p>To check a sender's signatures you need their <b>public key</b> on your computer. Get it from the sender
+or your group, then import it, either in <b>Kleopatra</b> (File, Import) or from a terminal:
+<code>gpg --import their-key.asc</code>. Click the message again to re-check it.</p>
+<p>If the details say the key isn't <b>certified</b>, the signature is still valid, but you haven't yet
+marked that key as trusted. Make sure the key really belongs to the sender (for example by comparing its
+fingerprint with them), then certify it in Kleopatra.</p>
+<h2>Signing a message</h2>
+<p>To sign a message you need your own PGP key, which you can create in Kleopatra (File, New OpenPGP Key
+Pair) or with <code>gpg --full-generate-key</code>.</p>
+<ol>
+<li>Select the unsigned message. (<b>Sign</b> is greyed out for messages that are already signed.)</li>
+<li>Click <b>Sign</b>. If you have more than one key, choose which one to sign with.</li>
+<li>Choose where to save the signed copy. It is named after the original with <code>-sig</code> added, for
+example <code>N2CALL-261202-1415Z-ROADCLOSED-sig.k2s</code>. The original message isn't changed.</li>
+<li>If your key has a passphrase, GnuPG asks for it.</li>
+</ol>
+""")
+body.append(img("sign_choose_key", 470, "Choosing which key to sign with."))
+body.append("""
+<p>The viewer remembers the folder and key you used last. If you save the signed copy in one of your
+message folders, it appears in the list (in blue) straight away.</p>
+""")
+body.append(tip("If GnuPG isn't installed, the status bar says so when the viewer starts, View Signature "
+                "falls back to opening Kleopatra (if you have it), and Sign stays greyed out."))
 
 body.append(h1("Notes"))
 body.append("""
@@ -269,7 +373,7 @@ body.append(img("note_hidden", None, "The note hidden: only the slim bar remains
 body.append(h1("Tags"))
 body.append("""
 <p>Tags are short labels, such as <i>Exercise</i>, <i>Weather</i> or <i>Follow-up</i>, that you can attach to
-messages and then use to filter the list (section 9). A message can have several tags.</p>
+messages and then use to filter the list (section 10). A message can have several tags.</p>
 <h2>Tagging a message</h2>
 <ol>
 <li>Select the message.</li>
@@ -305,7 +409,8 @@ body.append(img("filters_example", 330, "The Filters window, set to show priorit
 body.append("""
 <p>All the sections work together: a message must pass every section you have set to be shown.</p>
 <h2>Form Type</h2>
-<p>Tick the form types to show. <b>All</b> ticks them all and <b>None</b> clears them; either way, every
+<p>Tick the form types to show. They are grouped (AmRRON / Custom, ICS, HICS, Ham, MARS, Weather, CAP /
+RAFAC) in a box you can scroll. <b>All</b> ticks them all and <b>None</b> clears them; either way, every
 message is shown (no form filter).</p>
 <h2>Show Only</h2>
 <ul>
@@ -319,11 +424,12 @@ message is shown (no form filter).</p>
 off without losing your choice. For a custom range, set the <b>From</b> and <b>To</b> dates; both days are
 included in full. The date used is when the message was received on your computer.</p>
 """)
+body.append(img("filters_form_types", 330, "The form types, in groups."))
 body.append(img("filters_custom_date", 330, "A custom range from 28 November to 2 December."))
 body.append("""
 <h2>Tags</h2>
 <p>Tick one or more tags to show only messages with <b>any</b> of the ticked tags. <b>All</b> and <b>None</b>
-tick or clear every tag, and <b>Manage Tags</b> opens the window from section 8.</p>
+tick or clear every tag, and <b>Manage Tags</b> opens the window from section 9.</p>
 <h2>When filters are on</h2>
 <p>While any filter is active, the Filters button turns amber and reads <b>Filters: ON</b>. Hover over it to
 see which filters are set. A <b>Clear Filters</b> button appears next to it; click it to show everything
@@ -456,10 +562,15 @@ and FLAMP actually save into (section 3), and that no filter is on (no amber <b>
 <tr><td>New messages don't appear by themselves</td><td>Check that <b>Auto-refresh on</b> shows at the bottom
 right. If it says off, turn it on in Settings. Folders on a network drive may not report new files; click
 <b>Refresh</b>.</td></tr>
-<tr><td>Verify Sig is greyed out</td><td>The message has no PGP signature (it isn't blue in the list), or
-Kleopatra isn't installed.</td></tr>
-<tr><td>A message shows as a plain list of fields</td><td>Its form type isn't one the viewer lays out
-specially (section 6). All its information is still shown.</td></tr>
+<tr><td>View Signature is greyed out</td><td>The message has no PGP signature (it isn't blue in the
+list).</td></tr>
+<tr><td>View Signature is amber</td><td>You don't have the sender's public key. Import it (section 7) and
+click the message again.</td></tr>
+<tr><td>Sign is greyed out</td><td>The message is already signed, or GnuPG isn't installed (section 2).</td></tr>
+<tr><td>"No PGP key that can sign was found"</td><td>Create or import your own key first, for example in
+Kleopatra (section 7).</td></tr>
+<tr><td>A message shows as a plain list of fields</td><td>It is a custom or HTML form the viewer doesn't
+lay out specially (section 6). All its information is still shown.</td></tr>
 <tr><td>The theme didn't change</td><td>Themes apply after a restart. Close and reopen the viewer.</td></tr>
 <tr><td>The viewer won't start</td><td>Run it from a terminal to see the error. It needs Python 3.8 or newer
 and PyQt5 (section 2).</td></tr>
@@ -468,10 +579,13 @@ and PyQt5 (section 2).</td></tr>
 
 body.append(h1("Credits", new_page=False))
 body.append("""
-<p><b>FLMsgViewer 3.8.0</b> was written by <b>KD9DSS</b>. The original program has no licence, so all rights
-in it remain with KD9DSS; please ask KD9DSS before passing on copies.</p>
-<p>The user-interface updates and bug fixes described in this manual were made by <b>W6MZT</b> with the help
-of Claude Code (Anthropic). See <code>CHANGELOG.md</code> for a summary of what changed and
+<p><b>FLMsgViewer</b> was created by <b>KD9DSS</b>, who also wrote the first version of the built-in PGP
+signature checking and signing (3.9.2).</p>
+<p>The user-interface updates, the FLMsg built-in forms and the other changes described in this manual were
+made by <b>W6MZT</b> with the help of Claude Code (Anthropic).</p>
+<p>The built-in form layouts come from <b>FLMsg</b> by David Freese, <b>W1HKJ</b>, and others.</p>
+<p>FLMsgViewer is free software under the <b>GNU General Public License, version 3</b> (GPL-3.0); see the
+<code>LICENSE</code> file. See <code>CHANGELOG.md</code> for a summary of what changed and
 <code>CREDITS.md</code> for details.</p>
 """)
 
@@ -492,7 +606,7 @@ def cover():
     return f"""
 <p style="margin-top: 90px;" align="center"><span style="font-size: 30pt; font-weight: bold; color: {GREEN};">FLMsgViewer</span></p>
 <p align="center"><span style="font-size: 18pt;">User Manual</span></p>
-<p align="center"><span style="font-size: 11pt; color: #555555;">Version 3.8.0 by KD9DSS, with user-interface updates by W6MZT</span></p>
+<p align="center"><span style="font-size: 11pt; color: #555555;">Version 3.9.2 by KD9DSS, with updates by W6MZT</span></p>
 <p></p>
 {img('main_window', 600)}
 <p align="center" style="margin-top: 30px;"><span style="font-size: 10pt; color: #555555;">December 2026</span></p>
