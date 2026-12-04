@@ -3,7 +3,9 @@ import re
 from PyQt5.QtCore import QThread, pyqtSignal, QDate
 from pathlib import Path
 import datetime
-from form_types import detect_form_type, precedence_label, FORMS_WITH_PRECEDENCE, is_every_form_type
+from form_types import (detect_form_type, precedence_label, FORMS_WITH_PRECEDENCE, is_every_form_type,
+                        flmsg_key, is_priority, MESSAGE_EXTENSIONS)
+import flmsg_forms
 
 class FileProcessor(QThread):
     file_found = pyqtSignal()
@@ -46,7 +48,7 @@ class FileProcessor(QThread):
         self.files = []
         now = datetime.datetime.now()
         start, end = self._calculate_date_range(now)
-        supported_exts = ('.k2s', '.b2s', '.213', '.25a', '.309', '.w2s', '.s2s', '.html')
+        supported_exts = MESSAGE_EXTENSIONS
         for directory in self.directories:
             dir_path = Path(directory)
             if not dir_path.exists():
@@ -71,11 +73,16 @@ class FileProcessor(QThread):
                         if not content:
                             continue
                         form_type = self._determine_form_type(content, file_path)
+                        if form_type == 'Unknown' and file_path.suffix.lower() in flmsg_forms.EXT_TO_KEY:
+                            continue   # e.g. an Outlook .msg file, not an FLMsg message
                         has_signature = self._has_signature_block(content)
                     if self.show_only_sig_k2s and not has_signature:
                         continue
                     if not self.form_type or is_every_form_type(self.form_type) or form_type in self.form_type:
-                        prec_label = self._extract_prec_label(content)
+                        key = flmsg_key(form_type)
+                        fields = flmsg_forms.read_fields(file_path.read_bytes()) if key else None
+                        prec_label = (flmsg_forms.precedence(key, fields).title() if key
+                                      else self._extract_prec_label(content))
                         map_pin_label = self._extract_map_pin_label(content)
                         is_critical = self._is_critical_message(form_type, prec_label, map_pin_label)
                         if self.show_only_highlighted and not is_critical:
@@ -100,7 +107,8 @@ class FileProcessor(QThread):
                             map_pin_label,
                             has_note,
                             has_signature,
-                            self._extract_summary(content, form_type, file_path)
+                            (self._flmsg_summary(key, fields, content) if key
+                             else self._extract_summary(content, form_type, file_path))
                         ])
                 except Exception as e:
                     print(f"Error processing {file_path}: {e}")
@@ -215,6 +223,17 @@ class FileProcessor(QThread):
             print(f"Could not read summary fields from {file_path}: {e}")
         return summary
 
+    @staticmethod
+    def _flmsg_summary(key, fields, content):
+        """From / Subject / DTG for an FLMsg built-in form."""
+        summary = flmsg_forms.summary(key, fields)
+        if not summary['from']:
+            # Fall back to the first station that handled the message (flmsg header)
+            m = re.search(r':hdr_fm:\d*\s+(\S+)', content)
+            if m:
+                summary['from'] = m.group(1)
+        return summary
+
     def _extract_prec_label(self, content):
         return precedence_label(content)
 
@@ -232,6 +251,6 @@ class FileProcessor(QThread):
         is_critical = False
         if form_type == 'StatRep' and map_pin_label not in ['Green', 'G', '']:
             is_critical = True
-        elif form_type in FORMS_WITH_PRECEDENCE and prec_label not in ['Routine', 'R', '']:
+        elif is_priority(form_type, prec_label):
             is_critical = True
         return is_critical

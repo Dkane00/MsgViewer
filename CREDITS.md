@@ -22,6 +22,13 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
+## FLMsg form layouts
+
+The built-in form layouts in `flmsgviewer3_8_Share/flmsg_forms/` are copied from
+**FLMsg** by David Freese, **W1HKJ**, and others (FLMsg 4.0.24), which is free
+software under the GNU General Public License version 3 or later. They are copied by
+`tools/extract_flmsg_forms.py` and filled in the same way FLMsg fills them.
+
 ## Changes in this version
 
 User-interface updates and bug fixes by **W6MZT**, made with the help of
@@ -74,4 +81,5 @@ Claude Code (Anthropic). Details of each change are in the git history.
   GnuPG on Windows and macOS, and keeps Kleopatra as an option.
 
 New files added for these changes: `form_types.py`, `seen_messages.py`,
-`custom_theme_dialog.py`, `pgp_utils.py` (from KD9DSS).
+`custom_theme_dialog.py`, `pgp_utils.py` (from KD9DSS), `flmsg_forms.py` and
+`flmsg_forms/` (layouts from FLMsg), `tools/extract_flmsg_forms.py`.

@@ -1,0 +1,13 @@
+Flmsg CAP Communications Report
+
+Mission number....:mnbr:
+Station...........:sta:
+Date..............:date:
+Desig/Src A.......:ds_a:
+Desig/Src B.......:ds_b:
+Desig/Src C.......:ds_c:
+Desig/Src D.......:ds_d:
+Desig/Src E.......:ds_e:
+Desig/Src F.......:ds_f:
+
+:logdata:

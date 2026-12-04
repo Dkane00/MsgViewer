@@ -1,0 +1,55 @@
+HICS 206 – STAFF MEDICAL PLAN
+1. INCIDENT NAME :1:
+2. DATE PREPARED :2:
+3. TIME PREPARED :3:
+4. OPERATIONAL PERIOD DATE/TIME :4:
+5. TREATMENT OF INJURED / STAFF
+   Location of Staff Treatment Area :5:<br>
+   Contact Information :6:<br>
+   Treatment Area Team Leader :7:<br>
+   Contact Information :8:<br>
+   Special Instructions :9:<br>
+6. RESOURCES ON HAND
+   STAFF
+     MD/DO: :10:
+     PA/NP: :14:
+     RN/LPN: :18:
+     Technicians/CN: :22:
+     Ancilliary/Other: :26:
+   MEDICAL TRANSPORTATION 
+     Litters: :11:
+     Portable: :15:
+     Transport: :19:
+     Wheelchairs: :23:
+     Other: :27:
+   MEDICATION
+     :12:
+     :16:
+     :20:
+     :24:
+     :28:
+   SUPPLIES
+     :13:
+     :17:
+     :21:
+     :25:
+     :29:
+7. ALTERNATE CARE SITE(S)
+   NAME:      :30:
+   ADDRESS:   :31:
+   PHONE:     :32:
+   SPEC CARE: :33:
+   NAME:      :34:
+   ADDRESS:   :35:
+   PHONE:     :36:
+   SPEC CARE: :37:
+   NAME:      :38:
+   ADDRESS:   :39:
+   PHONE:     :40:
+   SPEC CARE: :41:
+   NAME:      :42:
+   ADDRESS:   :43:
+   PHONE:     :44:
+   SPEC CARE: :45:
+8. PREPARED BY (SUPPORT BRANCH DIRECTOR): :46:
+9. FACILITY NAME :47:

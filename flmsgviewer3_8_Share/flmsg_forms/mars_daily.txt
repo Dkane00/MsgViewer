@@ -1,0 +1,21 @@
+DE :md_de_: NR :md_nbr:
+:md_pre: :md_dtg:
+FM :md_fnm: :md_fcl: :md_fst:
+TO :md_tps:/:md_tcl: :md_tst:
+INFO :md_ps1:/:md_cl1: :md_st1:
+INFO :md_ps2:/:md_cl2: :md_st2:
+INFO :mars_state_sd:/:call_sign_st:
+BT
+:md_inc:
+SUBJECT: SITREP / :md_sid: / :md_slo:
+1. :md_22h:
+2. :md_ncl: / :md_e_x:
+3. :md_dta:/:md_dtd: :md_nst:
+A. :md_det:
+B. :md_acs:
+4. :md_agy:
+5. :md_rem:
+:md_inc:
+BT
+/EX
+NNNN

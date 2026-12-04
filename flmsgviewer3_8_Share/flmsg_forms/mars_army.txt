@@ -1,0 +1,9 @@
+DE :de: NR :nbr:
+:pre: :dtg:
+FM :fm:
+TO :to:
+INFO :info:
+BT
+:text:
+BT
+NNNN

@@ -1,0 +1,185 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html>
+<head>
+<meta http-equiv="content-type" content="text/html; charset=UTF-8">
+<title>Flmsg NWS - Severe Wx</title>
+</head>
+
+<body>
+<div align="center">
+<table style="width: 600px; height: 700px;" border="1" cellpadding="4" cellspacing="0">
+<tbody>
+<tr>
+<td align="center" bgcolor="#ffcc99" valign="middle">
+<div align="center">
+<strong>'Flmsg' Severe Weather Report</strong>
+<font color="#ffffff"></font>
+</div>
+<font color="#ffffff"></font>
+</td>
+</tr>
+<tr>
+<td class="HIGHLIGHT" valign="middle">
+<div align="center">Date &amp; Time</div>
+</td>
+</tr>
+</tbody>
+
+<tbody>
+<tr>
+<td class="ODD" valign="middle">
+<table style="width: 100%;" border="0" cellpadding="2" cellspacing="2">
+<tbody>
+<tr align="center">
+<td>Date</td>
+<td>Time</td>
+<td style="width: 20px; right">|:not_exact:|</td>
+<td><div align="left">Estimated</div></td>
+</tr>
+<tr align="center">
+<td>:date:</td>
+<td>:time: :zone:</td>
+<td style="width: 20px; right">|:exact:|</td>
+<td><div align="left">Exact</div></td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+<tr>
+<td class="HIGHLIGHT" align="center" valign="top">Location</td>
+</tr>
+<tr>
+<td class="ODD" valign="top">
+<table border="0" cellpadding="2" cellspacing="2" width="100%">
+<tbody>
+<tr>
+<td>County, State</td>
+<td>City/Town</td>
+</tr>
+<tr>
+<td>:county:, :state:<br></td>
+<td>:city:<br></td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+<tr>
+<td class="HIGHLIGHT" align="center" valign="top">Weather<br>
+<table style="text-align: left; width: 100%;" 
+       border="0" cellpadding="0" cellspacing="0">
+<tbody>
+<tr>
+<td style="vertical-align: top; width: 24px; text-align: center;">|:tornado:|<br></td>
+<td style="vertical-align: top;">Tornado<br></td>
+<td style="vertical-align: top;"><br></td>
+<td style="vertical-align: top;"><br></td>
+<td style="vertical-align: top;"><br></td>
+</tr>
+<tr>
+<td style="vertical-align: top; text-align: center;">|:funnel_cloud:|<br></td>
+<td style="vertical-align: top;">Funnel Cloud<br></td>
+<td style="vertical-align: top;"><br></td>
+<td style="vertical-align: top;"><br></td>
+<td style="vertical-align: top;"><br></td>
+</tr>
+<tr>
+<td style="vertical-align: top; text-align: center;">|:wall_cloud:|<br></td>
+<td style="vertical-align: top;">Wall Cloud<br></td>
+<td style="vertical-align: top;">Note if there is rotation in narrative<br></td>
+<td style="vertical-align: top;"><br></td>
+<td style="vertical-align: top;"><br></td>
+</tr>
+<tr>
+<td style="vertical-align: top; text-align: center;">|:hail:|<br></td>
+<td style="vertical-align: top;">Hail<br></td>
+<td style="vertical-align: top;">
+<table style="text-align: left; width: 100%;" border="0" cellpadding="0" cellspacing="0">
+<tbody>
+<tr>
+<td style="vertical-align: top; text-align: right; width: 25%;">Size:&nbsp;<br></td>
+<td style="vertical-align: top; text-align: left;">:hail_size:<br></td>
+ </tr>
+</tbody>
+</table>
+</td>
+<td style="vertical-align: top;"><br></td>
+<td style="vertical-align: top;"><br></td>
+</tr>
+<tr>
+<td style="vertical-align: top; text-align: center;">|:high_wind:|<br></td>
+<td style="vertical-align: top;">High Wind<br></td>
+<td style="vertical-align: top;"><br></td>
+<td style="vertical-align: top; text-align: center;">|:measured:|<br></td>
+<td style="vertical-align: top;">Measured<br></td>
+</tr>
+<tr>
+<td style="vertical-align: top; text-align: center;">|:flood:|<br></td>
+<td style="vertical-align: top;">Flood<br></td>
+<td style="vertical-align: top;">Speed :speed: MPH</td>
+<td style="vertical-align: top; text-align: center;">|:estimated:|<br></td>
+<td style="vertical-align: top;">Estimated<br></td>
+</tr>
+<tr>
+<td style="vertical-align: top; text-align: center;">|:flash_flood:|<br></td>
+<td style="vertical-align: top;">Flash Flood<br></td>
+<td style="vertical-align: top;"><br></td>
+<td style="vertical-align: top;"><br></td>
+<td style="vertical-align: top;"><br></td>
+</tr>
+<tr>
+<td style="vertical-align: top; text-align: center;">|:other:|<br></td>
+<td style="vertical-align: top;">Other<br></td>
+<td style="vertical-align: top;"><br></td>
+<td style="vertical-align: top;"><br></td>
+<td style="vertical-align: top;"><br></td>
+</tr>
+</tbody>
+</table>
+<br>
+</td>
+</tr>
+<tr>
+<td class="HIGHLIGHT" align="center" valign="top">Damage, Injuries, Narrative</td>
+</tr>
+<tr>
+<td class="ODD" valign="top">
+<div align="center">
+<table style="width: 100%;" border="0" cellpadding="2" cellspacing="0">
+<tbody>
+<tr>
+<td align="right">Any Damage?</td>
+<td style="vertical-align: top; width: 24px; left">|:dmg_yes:|<br></td>
+<td align="center; left">Yes</td>
+<td style="vertical-align: top; width: 24px; left">|:dmg_no:|<br></td>
+<td align="center; left">No</td>
+</tr>
+<tr>
+<td align="right">Was Anyone Hurt?</td>
+<td style="vertical-align: top; left">|:inj_yes:|<br></td>
+<td align="center; left">Yes</td>
+<td style="vertical-align: top; left">|:inj_no:|<br></td>
+<td align="center; left">No</td>
+</tr>
+</tbody>
+</table><br>
+Please describe what you observed,movement and any associated damage, including injuries, 2500 characters maximum:
+<br><br>
+<table style="text-align: left; width: 100%; height: 300px;" border="1" cellpadding="0" cellspacing="0">
+<tbody>
+<tr>
+<td style="vertical-align: top;">:narrative:<br></td>
+</tr>
+</tbody>
+</table>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+
+</div><br><br>
+<span style="color: white; font-size: 9px;">50.51.5.206</span>
+</body>
+</html>

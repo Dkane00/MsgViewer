@@ -3,7 +3,7 @@ from PyQt5.QtCore import Qt, QDate
 from app_theme import AppTheme
 from tag_manager import TagManager
 from manage_tags_dialog import ManageTagsDialog
-from form_types import FILTER_FORM_TYPES
+from form_types import FILTER_FORM_TYPES, FILTER_GROUPS
 
 class FilterDialog(QDialog):
     def __init__(self, tag_manager, parent=None):
@@ -22,7 +22,7 @@ class FilterDialog(QDialog):
         self.initUI()
 
     def initUI(self):
-        self.resize(400, 500)
+        self.resize(600, 680)
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
         layout.setContentsMargins(10, 10, 10, 10)
@@ -40,18 +40,35 @@ class FilterDialog(QDialog):
         no_forms_btn.clicked.connect(lambda: self._set_all_forms(False))
         form_buttons.addWidget(no_forms_btn)
         form_outer.addLayout(form_buttons)
-        form_layout = QGridLayout()
-        form_layout.setSpacing(5)
+        # Grouped (AmRRON, ICS, HICS, Ham, MARS, Weather, CAP), four columns wide,
+        # in a scrolling box so the window still fits a small laptop screen
+        form_widget = QWidget()
+        form_layout = QGridLayout(form_widget)
+        form_layout.setHorizontalSpacing(12)
+        form_layout.setVerticalSpacing(3)
         self.form_checkboxes = {}
-        for i, form in enumerate(self.form_types):
-            cb = QCheckBox(form)
-            self.form_checkboxes[form] = cb
-            col = 0 if i < 6 else 1
-            row = i if i < 6 else i - 6
-            form_layout.addWidget(cb, row, col)
-        form_outer.addLayout(form_layout)
+        row = 0
+        columns = 4
+        for group, names in FILTER_GROUPS:
+            heading = QLabel(f"<b>{group}</b>")
+            form_layout.addWidget(heading, row, 0, 1, columns)
+            row += 1
+            for i, form in enumerate(names):
+                cb = QCheckBox(form)
+                self.form_checkboxes[form] = cb
+                form_layout.addWidget(cb, row + i // columns, i % columns)
+            row += (len(names) + columns - 1) // columns
+        form_scroll = QScrollArea()
+        form_scroll.setWidgetResizable(True)
+        form_scroll.setFrameShape(QScrollArea.NoFrame)
+        form_scroll.setWidget(form_widget)
+        form_scroll.setMinimumHeight(300)
+        form_scroll.setMinimumWidth(form_widget.sizeHint().width()
+                                    + form_scroll.verticalScrollBar().sizeHint().width() + 4)
+        form_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        form_outer.addWidget(form_scroll, 1)
         form_group.setLayout(form_outer)
-        layout.addWidget(form_group)
+        layout.addWidget(form_group, 1)
 
         # Show only: switches that aren't form types (they used to be mixed in with them)
         show_group = QGroupBox("Show Only")

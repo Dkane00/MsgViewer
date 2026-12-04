@@ -1,0 +1,22 @@
+Flmsg RAFAC F126 FORM
+
+MSG NUMBER:  :msg nbr:
+PRECEDENCE:  :prec:
+DTG:         :dtm:
+FROM:        :from:
+TO:          :to:
+INFO:        :info:
+SUBJ:        :subj:
+
+GROUP COUNT: :grpcnt:
+
+BREAK
+
+:msgtxt:
+
+BREAK
+
+MESSAGE RECEIVED                        MESSAGE SENT
+FROM: :rcvd_fm:                         TO:   :sent_to:
+DTG:  :rcvd_dtm:                        DTG::sent_dtm:
+RECEIVING OPERATOR INITIALS: :rcvop:    SENDING OPERATOR INITIALS: :sendop:

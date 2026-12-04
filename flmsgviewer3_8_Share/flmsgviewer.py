@@ -26,7 +26,9 @@ from parser import Parser
 from tag_manager import TagManager
 from custom_theme_dialog import CustomThemeDialog
 from seen_messages import SeenMessages
-from form_types import detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type
+from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type,
+                        flmsg_key, is_priority, MESSAGE_EXTENSIONS)
+import flmsg_forms
 from pgp_utils import PGPUtils, SignatureViewer
 import re
 import webbrowser
@@ -135,7 +137,7 @@ class OrphanedNotesDialog(QDialog):
                 continue
             for file in Path(directory).rglob("*"):
                 # '.k2s' was missing, so every note on a .k2s message was wrongly called orphaned
-                if file.is_file() and file.suffix.lower() in {'.k2s', '.b2s', '.213', '.25a', '.309', '.w2s', '.s2s', '.html'}:
+                if file.is_file() and file.suffix.lower() in MESSAGE_EXTENSIONS:
                     message_stems.add(file.stem)
         # Check notes in MyNotesAnnotations
         for note_file in self.notes_dir.glob("*.txt"):
@@ -932,11 +934,11 @@ class FileViewerApp(QMainWindow):
             highlight = False
             if form_type == 'StatRep' and map_pin_label not in ['Green', 'G', '']:
                 highlight = True
-            if form_type in FORMS_WITH_PRECEDENCE and prec_label not in ['Routine', 'R']:
+            if is_priority(form_type, prec_label):
                 highlight = True
             if form_type == 'StatRep':
                 prec_text = f"Pin: {map_pin_label}"
-            elif form_type in FORMS_WITH_PRECEDENCE:
+            elif form_type in FORMS_WITH_PRECEDENCE or flmsg_key(form_type):
                 prec_text = prec_label
             else:
                 prec_text = ''
@@ -1616,6 +1618,15 @@ class FileViewerApp(QMainWindow):
         self.processor.start()
 
     def display_content(self, content, form_type, file_path=""):
+        key = flmsg_key(form_type)
+        if key:
+            # FLMsg built-in form: shown with FLMsg's own layout (flmsg_forms.py).
+            # Read the raw bytes: field lengths are counted in bytes.
+            try:
+                data = Path(file_path).read_bytes()
+            except OSError:
+                data = content
+            return flmsg_forms.form_body(key, flmsg_forms.read_fields(data))
         if form_type in ['AmRRON Blank', 'B2s Blank']:
             if file_path.endswith('.b2s'):
                 parsed_content = Parser.parse_b2s_form_content(content)
@@ -1751,12 +1762,8 @@ class FileViewerApp(QMainWindow):
                     'AmRRON Blank': 'AmRRON Blank Form',
                     'SpotRep': 'AmRRON Spot Report Form',
                     'B2s Blank': 'FLMsg B2s Blank Form',
-                    'ICS 213 Form': 'ICS 213 Form',
                     'K2s Form': 'K2s Form',
-                    'ICS 25a Form': 'ICS 25a Form',
-                    'ICS 309 Form': 'ICS 309 Form',
-                    'W2s Form': 'W2s Form',
-                    'S2s Form': 'S2s Form',
+                    **flmsg_forms.TITLES,
                     'HTML Form': 'HTML Form',
                     'Unknown': 'Unknown Form'
                 }
@@ -1977,12 +1984,8 @@ class FileViewerApp(QMainWindow):
                 'AmRRON Blank': 'AmRRON Blank Form',
                 'SpotRep': 'AmRRON Spot Report Form',
                 'B2s Blank': 'FLMsg B2s Blank Form',
-                'ICS 213 Form': 'ICS 213 Form',
                 'K2s Form': 'K2s Form',
-                'ICS 25a Form': 'ICS 25a Form',
-                'ICS 309 Form': 'ICS 309 Form',
-                'W2s Form': 'W2s Form',
-                'S2s Form': 'S2s Form',
+                **flmsg_forms.TITLES,
                 'HTML Form': 'HTML Form',
                 'Unknown': 'Unknown Form'
             }

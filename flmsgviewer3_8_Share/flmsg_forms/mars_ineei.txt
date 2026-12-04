@@ -1,0 +1,20 @@
+DE :de: :nbr:
+:prec: :dtg:
+FM :fm:
+TO: :to::info:
+BT
+:incident:
+SUBJECT: IN/EEI REPORT
+1. REF EVENT IDENTIFIER: :1ref:
+A. INCIDENT LOCATION TIME: :1a:
+B. EMERGENCY MEDICAL: :1b_medfacsts:
+C. LOCAL TRANSPORTATION: :1c_trnpsts:
+D. GENERAL DAMAGE DESCRIPTION: :1d_damage:
+E. UTILITY STATUS: :1e_utilsts:
+F. COMMUNICATIONS STATUS: :1f_commsts:
+G. SOURCE OF INFO: :1g:
+H. REMARKS: :1h_remarks:
+:incident:
+BT
+/EX
+NNNN

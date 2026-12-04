@@ -117,3 +117,30 @@ this at the request of a user who signs messages with tools other than Kleopatra
 - **Finds GnuPG** on the PATH, and in the usual Gpg4win (Windows) and GPG Suite /
   Homebrew (macOS) folders.
 - **Licence.** FLMsgViewer is now GPL-3.0, with KD9DSS as the original creator.
+
+## All of FLMsg's built-in forms
+
+Made on the `all-forms` branch.
+
+- **28 more form types.** Every form built into FLMsg 4.0.24 now shows properly:
+  ICS 203, 205, 205A, 206, 213, 214, 216 and 309; HICS 203, 206, 213 and 214;
+  Radiogram, IARU Message, Net Log, Plaintext and CSV; MARS Daily, IN/EEI, Net, Army and
+  Message; Hurricane, Severe Weather and Storm Reports; CAP 105, CAP 110 and RAFAC F126.
+- **They look like FLMsg's own forms.** The layouts are FLMsg's own (copied from its
+  source code, which is also GPL-3), filled in the same way FLMsg fills them. In the
+  app they follow the Light/Dark theme; View Form and Save to HTML show the full form
+  with your note and tags.
+- **Fields read exactly.** Each value is read by the length FLMsg saved, so multi-line
+  messages stay whole and nothing runs into the next field. Fields the FLMsg layout
+  doesn't show are listed under "Other fields in this message", so nothing is lost.
+- **List columns.** From, Subject and DTG are filled in for every form.
+- **Priority in red.** Radiogram Priority/Emergency, IARU Priority/Emergency, CAP 105 and
+  RAFAC F126 Priority/Immediate/Flash, MARS messages that aren't Routine, and HICS 213
+  "High" priority show in red, with the precedence in the Prec column.
+- **Filters window** lists the form types in groups (AmRRON / Custom, ICS, HICS, Ham,
+  MARS, Weather, CAP / RAFAC) in a scrolling box that fits a small screen.
+- Files with an FLMsg extension that aren't FLMsg messages (for example an Outlook
+  `.msg` e-mail) are left out of the list.
+- The old "ICS 213 Form", "ICS 25a Form", "ICS 309 Form", "W2s Form" and "S2s Form"
+  types are now "ICS 213", "ICS 205A", "ICS 309", "Hurricane Report" and
+  "Severe Weather".

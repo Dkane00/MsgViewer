@@ -1,0 +1,34 @@
+'Flmsg' Storm Report
+
+Date.....................:date:
+Time.....................:time:
+Zone.....................:zone:
+State....................:state:
+County...................:county:
+location.................:location:
+
+Flood....................:flood:
+Flood Cat................:flood_cat:
+Hail.....................:hail:
+Hail size................:hail_size:
+High wind................:high_wind:
+Wind speed...............:speed:
+Tornado..................:tornado:
+Tornado Cat..............:tornado_cat:
+Wind damage..............:damage:
+Wind damage cat..........:damage_cat:
+Snow.....................:snow:
+Snow total...............:snow_tot:
+Snow duration............:snow_dur:
+Freezing rain/ice........:f_rain:
+Freezing rain/ice total..:f_rain_tot:
+Freezing rain/ice dura...:f_rain_dur:
+Heavy rain...............:h_rain:
+Heavy rain total.........:h_rain_tot:
+Heavy rain dura..........:h_rain_dur:
+Observer name............:o_name:
+Observer email...........:o_email:
+Observer tele............:o_tele:
+Observer profile.........:o_profile:
+Additional Details:
+:details:

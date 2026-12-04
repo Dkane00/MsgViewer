@@ -7,6 +7,8 @@ display.
 import re
 from pathlib import Path
 
+import flmsg_forms
+
 # AmRRON custom forms, matched on the form file name inside the message
 # (e.g. "CUSTOM_FORM,amrron_statrep_V5.1.html"). Any 5.x version is accepted.
 CUSTOM_FORMS = [
@@ -16,24 +18,29 @@ CUSTOM_FORMS = [
     ('spotrep_v5.', 'SpotRep'),
 ]
 
-# Other flmsg forms, by file extension
+# Other files, by extension (FLMsg's built-in forms are in flmsg_forms.py)
 EXTENSION_FORMS = {
     '.b2s': 'B2s Blank',
-    '.213': 'ICS 213 Form',
-    '.k2s': 'K2s Form',
-    '.25a': 'ICS 25a Form',
-    '.309': 'ICS 309 Form',
-    '.w2s': 'W2s Form',
-    '.s2s': 'S2s Form',
+    '.k2s': 'K2s Form',      # a custom form that isn't one of the AmRRON ones above
     '.html': 'HTML Form',
 }
 
-# The form types offered in the Filters window, in the order shown there
-FILTER_FORM_TYPES = [
-    'SitRep', 'AmRRON Blank', 'B2s Blank', 'StatRep', 'SpotRep',
-    'ICS 213 Form', 'K2s Form', 'ICS 25a Form', 'ICS 309 Form',
-    'W2s Form', 'S2s Form', 'HTML Form',
+# The form types offered in the Filters window, in groups, in the order shown there
+FILTER_GROUPS = [
+    ('AmRRON / Custom', ['SitRep', 'StatRep', 'SpotRep', 'AmRRON Blank', 'B2s Blank',
+                         'K2s Form', 'HTML Form']),
+    ('ICS', ['ICS 203', 'ICS 205', 'ICS 205A', 'ICS 206', 'ICS 213', 'ICS 214',
+             'ICS 216', 'ICS 309']),
+    ('HICS', ['HICS 203', 'HICS 206', 'HICS 213', 'HICS 214']),
+    ('Ham', ['Radiogram', 'IARU Message', 'Net Log', 'Plaintext', 'CSV']),
+    ('MARS', ['MARS Daily', 'MARS IN/EEI', 'MARS Net', 'MARS Army', 'MARS Message']),
+    ('Weather', ['Hurricane Report', 'Severe Weather', 'Storm Report']),
+    ('CAP / RAFAC', ['CAP 105', 'CAP 110', 'RAFAC F126']),
 ]
+FILTER_FORM_TYPES = [name for _, names in FILTER_GROUPS for name in names]
+
+# Every file extension the folder scan reads
+MESSAGE_EXTENSIONS = tuple(sorted(set(EXTENSION_FORMS) | set(flmsg_forms.FILE_EXTENSIONS)))
 
 
 def is_every_form_type(selected):
@@ -57,15 +64,37 @@ FORMS_WITH_PRECEDENCE = ['AmRRON Blank', 'B2s Blank', 'SitRep', 'SpotRep']
 
 
 def detect_form_type(content, file_path):
-    """Return the form type name for a message, e.g. 'StatRep' or 'ICS 213 Form'."""
+    """Return the form type name for a message, e.g. 'StatRep' or 'ICS 213'."""
     suffix = Path(file_path).suffix.lower()
     if suffix == '.b2s':
         return 'B2s Blank'
+    key = flmsg_forms.form_key(content)      # FLMsg built-in form, by its form line
+    if key:
+        return flmsg_forms.FORMS[key]['name']
     lowered = (content or '').lower()
     for marker, form_type in CUSTOM_FORMS:
         if marker in lowered:
             return form_type
+    key = flmsg_forms.form_key(content, file_path)
+    if key:
+        return flmsg_forms.FORMS[key]['name']
     return EXTENSION_FORMS.get(suffix, 'Unknown')
+
+
+def flmsg_key(form_type):
+    """'ics213' for 'ICS 213' and so on; None for forms that aren't FLMsg built-ins."""
+    return flmsg_forms.NAME_TO_KEY.get(form_type)
+
+
+def is_priority(form_type, prec_label):
+    """True when a message should be shown red (priority / critical) because of its
+    precedence. (A StatRep's map pin is checked separately.)"""
+    if form_type in FORMS_WITH_PRECEDENCE:
+        return prec_label not in ('Routine', 'R', '')
+    key = flmsg_key(form_type)
+    if key and prec_label:
+        return flmsg_forms.label_is_urgent(key, prec_label)
+    return False
 
 
 def precedence_label(content):

@@ -1,0 +1,27 @@
+            Hurricane Weather Report Form
+Reporting Station:    :rptsta:
+Email Address :       :email:
+Phone Number:         :phone:
+
+Geographic Location:
+Address:              :addr:
+City:                 :city:  State: :state:
+Country:              :country:
+
+Location (Lat/Lon):   :lat: Degrees North :long: Degrees West
+Date:                 :date: (month-day-year)
+Time of observation:  :time:
+
+Wind measurements are:
+[:meas:] Measured,   [:est:] Estimated
+
+Sustained Wind Speed: :wspd: :wsunits:
+
+Gust speed:           :wgst: :wgunits:
+
+Wind Direction:       :wdir:, :wdeg: Degrees
+
+Barometric pressure:  :baro: :bunits:
+
+Comments:
+:cmmts:

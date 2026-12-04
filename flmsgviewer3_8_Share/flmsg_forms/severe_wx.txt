@@ -1,0 +1,27 @@
+'Flmsg' Severe Weather Report
+Date:   :date:
+Time:   :time:
+Zone:   :zone:
+Exact:  :exact:
+Not exact: :not_exact:
+State:  :state:
+County: :county:
+City:   :city:
+Tornado:       :tornado:
+Funnel Cloud:  :funnel_cloud:
+Wall Cloud:    :wall_cloud:
+Hail:          :hail:
+Hail size:     :hail_size:
+High wind:     :high_wind:
+Wind speed:    :speed:
+  Estimated:   :estimated:
+  Measured:    :measured:
+Flood:         :flood:
+Flash flood:   :flash_flood:
+Other:         :other:
+Damages (yes): :dmg_yes:
+Damages (no):  :dmg_no:
+Injuries (yes): :inj_yes:
+Injuries (no):  :inj_no:
+Narrative:
+:narrative:

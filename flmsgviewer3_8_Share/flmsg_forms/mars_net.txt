@@ -1,0 +1,20 @@
+DE :de: :nbr:
+:prec: :dtg:
+FM :fmname: :fmcall: :fmstate:
+TO :topos:/:tocall: :tostate:
+INFO :info1pos:/:info1call: :info1state:
+BT
+:incident:
+SUBJECT: NET REPORT :dnd:
+1. :netcall:
+2. :dtgstart: :dtgend:
+3. :netsb:
+4. :ncscall:
+5. :nbrstas:, :calls:
+6. NA
+7. A. :nbrmsgs:
+   B. :comments:
+:incident:
+BT
+/EX
+NNNN

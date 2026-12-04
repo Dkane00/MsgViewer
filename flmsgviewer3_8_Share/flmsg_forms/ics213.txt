@@ -1,0 +1,25 @@
+GENERAL MESSAGE (ICS 213)
+1. Incident Name: :inc:
+2. To: :to:, :p1:
+3. From: :fm:, :p2:
+4. Subject: :sb:
+5. Date: :d1:
+6. Time: :t1:
+7. Message:
+:mg:
+
+8. Approved by: 
+Name: :s1:
+Signature:
+Position/Title: :p3:
+
+9. Reply:
+:rp:
+
+10. Replied by: 
+Name: :s2: 
+Position/Title: :p4:
+Signature:
+Date/Time: :d2:,  :t2:
+
+ICS213
