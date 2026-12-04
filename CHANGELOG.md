@@ -1,7 +1,8 @@
 # Changelog
 
 A summary of what changed in this copy of FLMsgViewer compared with the original
-**FLMsgViewer 3.8.0 by KD9DSS**. For credits and the licence note, see `CREDITS.md`.
+**FLMsgViewer 3.8.0 by KD9DSS**, plus the signature features from KD9DSS's 3.9.2.
+FLMsgViewer is licensed under the GPL-3.0 (see `LICENSE`); for credits, see `CREDITS.md`.
 For full details of each change, see the git history.
 
 ---
@@ -91,3 +92,28 @@ These were made on the `ui-updates` branch, which also includes all the bug fixe
 - The message list no longer becomes double-spaced after some sorts.
 - The Clean Up Notes buttons are no longer cut off.
 - The Tags section no longer shows scroll arrows for a single row of tags.
+
+## PGP signatures without Kleopatra
+
+Made on the `pgp-signing` branch. Based on KD9DSS's FLMsgViewer 3.9.2, which added
+this at the request of a user who signs messages with tools other than Kleopatra.
+
+- **Built-in signature check.** Signatures are checked with GnuPG (`gpg`), so
+  Kleopatra is no longer needed. The check runs when you select a signed message and
+  the result shows in the status bar.
+- **View Signature button** (was Verify Sig):
+  - Green: the signature is valid.
+  - Amber: signed, but you don't have the sender's public key.
+  - Flashing red: the message was changed after it was signed. Don't trust it.
+  - Greyed out: the message isn't signed.
+  - Click it for the details: who signed, when, the key fingerprint and algorithm,
+    and whether you have marked the key as trusted.
+- **Sign button.** Saves a signed copy of the selected message (named
+  `name-sig.k2s` by default; the original isn't changed). If you have more than one
+  key, you pick which one. The folder and key you used last are remembered.
+- **Kleopatra still works.** If it's installed, the signature window has an **Open in
+  Kleopatra** button. If GnuPG can't be found, View Signature uses Kleopatra as before.
+  Kleopatra no longer freezes FLMsgViewer while it is open.
+- **Finds GnuPG** on the PATH, and in the usual Gpg4win (Windows) and GPG Suite /
+  Homebrew (macOS) folders.
+- **Licence.** FLMsgViewer is now GPL-3.0, with KD9DSS as the original creator.

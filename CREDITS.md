@@ -9,10 +9,18 @@ and tags.
 
 ## Licence
 
-The original FLMsgViewer release does not include a licence, so all rights in
-the original program remain with KD9DSS. The changes listed below were made for
-personal use and are offered back to KD9DSS. Please ask KD9DSS before
-redistributing this program or a modified copy of it.
+FLMsgViewer is free software, released under the **GNU General Public License,
+version 3** (GPL-3.0). The full text is in `LICENSE`.
+
+KD9DSS, the original creator, agreed to this licence by email with W6MZT in
+December 2026, with KD9DSS named as the original creator.
+
+Copyright (C) 2025-2026 KD9DSS (original program)
+Copyright (C) 2026 W6MZT (changes listed below)
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
 ## Changes in this version
 
@@ -55,5 +63,15 @@ Claude Code (Anthropic). Details of each change are in the git history.
   settings, a freeze when refreshing during a folder scan, and the list
   becoming double-spaced after some sorts.
 
+### PGP signatures without Kleopatra (branch `pgp-signing`)
+
+- Idea and first version by **KD9DSS** (FLMsgViewer 3.9.2), requested by a
+  user who signs with tools other than Kleopatra: signatures are checked
+  with GnuPG directly, the View Signature button shows the result, and a
+  Sign button saves a signed copy of a message.
+- Merged into this version by W6MZT: works in any language and on Python
+  before 3.12, follows the app theme, shows the real key algorithm, finds
+  GnuPG on Windows and macOS, and keeps Kleopatra as an option.
+
 New files added for these changes: `form_types.py`, `seen_messages.py`,
-`custom_theme_dialog.py`.
+`custom_theme_dialog.py`, `pgp_utils.py` (from KD9DSS).
