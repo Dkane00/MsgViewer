@@ -186,6 +186,56 @@ def read_fields(data):
     return fields
 
 
+def _stamp(text):
+    """FLMsg's header time 'YYYYDDMMhhmmss' (UTC) as '2026-12-04 18:15Z' ('' if odd)."""
+    m = re.fullmatch(r'(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})', text or '')
+    if not m:
+        return ''
+    year, day, month, hour, minute, _ = m.groups()
+    if not (1 <= int(month) <= 12 and 1 <= int(day) <= 31):
+        return ''
+    return f'{year}-{month}-{day} {hour}:{minute}Z'
+
+
+def read_header(data):
+    """Who handled a message, from FLMsg's header lines:
+    {'from': [(call, time), ...], 'edited': [(call, time), ...]}, oldest first.
+    'from' lists the stations that sent or relayed it; time is like '2026-12-04 18:15Z'."""
+    if isinstance(data, str):
+        data = data.encode('utf-8', errors='replace')
+    data = data.replace(b'\r\n', b'\n')
+    form_line = re.search(rb'^<(?!flmsg>)[a-z0-9_]+>\s*$', data, re.MULTILINE)
+    head = data[:form_line.start()] if form_line else data
+    result = {'from': [], 'edited': []}
+    for m in _FIELD_RE.finditer(head):
+        name = m.group(1).decode('ascii', errors='replace')
+        if name not in ('hdr_fm', 'hdr_ed') or m.group(2) is None:
+            continue
+        text = head[m.end():m.end() + int(m.group(2))].decode('utf-8', errors='replace')
+        entries = []
+        for line in text.splitlines():
+            parts = line.split()
+            if parts:
+                entries.append((parts[0], _stamp(parts[1]) if len(parts) > 1 else ''))
+        result['from' if name == 'hdr_fm' else 'edited'] = entries
+    return result
+
+
+def blank_summary(fields, header):
+    """From / Subject / DTG for a plain FLMsg blank message (.b2s): the first station
+    that sent it, the message's first line, and when it was sent (or last edited)."""
+    sent = header['from'] or header['edited']
+    sender, when = sent[0] if sent else ('', '')
+    subject = fields.get(':sub:', '').strip()
+    if not subject:
+        message = fields.get(':mg:', '')
+        subject = next((line.strip() for line in message.splitlines() if line.strip()), '')
+    subject = re.sub(r'\s+', ' ', subject)
+    if len(subject) > 90:
+        subject = subject[:89].rstrip() + '\u2026'
+    return {'from': sender, 'subject': subject, 'dtg': when}
+
+
 def _display_values(key, fields):
     """Field values as FLMsg shows them (precedence names, ticked boxes)."""
     info = FORMS.get(key, {})

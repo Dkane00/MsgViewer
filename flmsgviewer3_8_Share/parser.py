@@ -156,26 +156,30 @@ class Parser:
         return Parser.format_fields_in_two_columns(parsed_dict, 'Narrative/Comments')
 
     @staticmethod
-    def parse_b2s_form_content(content):
-        parsed = {
-            'From': re.search(r':hdr_fm:\s*(.*?)\s*(?=:)', content, re.DOTALL),
-            'DTG': re.search(r':hdr_ed:\s*(.*?)\s*(?=:)', content, re.DOTALL),
-            'Prec': re.search(r':prec:\s*(.*?)\s*(?=:)', content, re.DOTALL),
-            'Subject': re.search(r':sub:\s*(.*?)\s*(?=:)', content, re.DOTALL),
-            'Message': re.search(r':mg:\s*(.*?)(?=$)', content, re.DOTALL)
-        }
-        for key in parsed:
-            if parsed[key]:
-                parsed[key] = parsed[key].group(1).strip().replace('\r\n', '\n')
-            else:
-                parsed[key] = ''
-        prec_mapping = {
-            'R': 'Routine',
-            'P': 'Priority',
-            'I': 'Immediate',
-            'F': 'Flash'
-        }
-        parsed['Prec'] = prec_mapping.get(parsed['Prec'].upper(), parsed['Prec'])
+    def parse_b2s_form_content(data):
+        """A plain FLMsg blank message (.b2s): one message box. data is the file's
+        bytes (or text). Fields are read by their saved length, so FLMsg's length
+        numbers don't show and the message stays whole."""
+        import html as html_lib
+        import flmsg_forms
+        fields = flmsg_forms.read_fields(data)
+        header = flmsg_forms.read_header(data)
+        sent = header['from'] or header['edited']
+        parsed = {}
+        if sent:
+            parsed['From'] = sent[0][0]
+            parsed['DTG'] = sent[0][1]
+            if len(header['from']) > 1:
+                parsed['Relayed by'] = ', '.join(call for call, _ in header['from'][1:])
+        # Only some blank messages carry these (FLMsg's own blank form doesn't)
+        if fields.get(':prec:', '').strip():
+            prec = fields[':prec:'].strip()
+            parsed['Prec'] = {'R': 'Routine', 'P': 'Priority', 'I': 'Immediate',
+                              'F': 'Flash'}.get(prec.upper(), prec)
+        if fields.get(':sub:', '').strip():
+            parsed['Subject'] = fields[':sub:'].strip()
+        parsed = {k: html_lib.escape(v, quote=False) for k, v in parsed.items() if v}
+        parsed['Message'] = html_lib.escape(fields.get(':mg:', '').rstrip('\n'), quote=False)
         return Parser.format_b2s_fields_in_two_columns(parsed, 'Message')
 
     @staticmethod

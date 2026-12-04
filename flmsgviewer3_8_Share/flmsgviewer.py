@@ -1628,8 +1628,12 @@ class FileViewerApp(QMainWindow):
                 data = content
             return flmsg_forms.form_body(key, flmsg_forms.read_fields(data))
         if form_type in ['AmRRON Blank', 'B2s Blank']:
-            if file_path.endswith('.b2s'):
-                parsed_content = Parser.parse_b2s_form_content(content)
+            if file_path.lower().endswith('.b2s'):
+                try:
+                    data = Path(file_path).read_bytes()   # lengths are counted in bytes
+                except OSError:
+                    data = content
+                parsed_content = Parser.parse_b2s_form_content(data)
             else:
                 parsed_content = Parser.parse_blank_form_content(content)
         elif form_type == 'SitRep':

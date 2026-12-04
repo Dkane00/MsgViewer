@@ -66,8 +66,8 @@ class FileProcessor(QThread):
                         continue
                     if file_path.suffix.lower() == '.b2s':
                         form_type = "B2s Blank"
-                        content = ''
-                        has_signature = False
+                        content = self._quick_check_form_type(file_path) or ''
+                        has_signature = self._has_signature_block(content)
                     else:
                         content = self._quick_check_form_type(file_path)
                         if not content:
@@ -81,8 +81,12 @@ class FileProcessor(QThread):
                     if not self.form_type or is_every_form_type(self.form_type) or form_type in self.form_type:
                         key = flmsg_key(form_type)
                         fields = flmsg_forms.read_fields(file_path.read_bytes()) if key else None
-                        prec_label = (flmsg_forms.precedence(key, fields).title() if key
-                                      else self._extract_prec_label(content))
+                        if key:
+                            prec_label = flmsg_forms.precedence(key, fields).title()
+                        elif form_type == 'B2s Blank':
+                            prec_label = self._b2s_prec_label(file_path)
+                        else:
+                            prec_label = self._extract_prec_label(content)
                         map_pin_label = self._extract_map_pin_label(content)
                         is_critical = self._is_critical_message(form_type, prec_label, map_pin_label)
                         if self.show_only_highlighted and not is_critical:
@@ -185,11 +189,9 @@ class FileProcessor(QThread):
         summary = {'from': '', 'subject': '', 'dtg': ''}
         try:
             if file_path.suffix.lower() == '.b2s':
-                content = self._quick_check_form_type(file_path) or ''
-                for key, field in (('subject', 'sub'), ('dtg', 'hdr_ed')):
-                    m = re.search(r':%s:\s*(.*?)\s*(?=:|$)' % field, content, re.DOTALL)
-                    if m:
-                        summary[key] = self._snippet(m.group(1))
+                data = file_path.read_bytes()
+                summary.update(flmsg_forms.blank_summary(flmsg_forms.read_fields(data),
+                                                         flmsg_forms.read_header(data)))
             else:
                 f = self._line_fields(content)
                 if form_type == 'AmRRON Blank':
@@ -233,6 +235,13 @@ class FileProcessor(QThread):
             if m:
                 summary['from'] = m.group(1)
         return summary
+
+    @staticmethod
+    def _b2s_prec_label(file_path):
+        """Precedence of a blank message: only some carry one (FLMsg's own blank form
+        doesn't), so '' when there isn't one."""
+        prec = flmsg_forms.read_fields(file_path.read_bytes()).get(':prec:', '').strip()
+        return {'R': 'Routine', 'P': 'Priority', 'I': 'Immediate', 'F': 'Flash'}.get(prec.upper(), prec)
 
     def _extract_prec_label(self, content):
         return precedence_label(content)

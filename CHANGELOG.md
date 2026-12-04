@@ -139,6 +139,11 @@ Made on the `all-forms` branch.
   "High" priority show in red, with the precedence in the Prec column.
 - **Filters window** lists the form types in groups (AmRRON / Custom, ICS, HICS, Ham,
   MARS, Weather, CAP / RAFAC) in a scrolling box that fits a small screen.
+- **Plain FLMsg blank messages (`.b2s`) display cleanly.** FLMsg's hidden length
+  numbers no longer show, From is the sending station's call sign and DTG the time
+  FLMsg recorded (UTC), relaying stations are listed, and the empty Prec/Subject lines
+  are gone (they're still shown when a message has them). In the list, Subject is the
+  message's first line, and a signed blank message now shows blue.
 - Files with an FLMsg extension that aren't FLMsg messages (for example an Outlook
   `.msg` e-mail) are left out of the list.
 - The old "ICS 213 Form", "ICS 25a Form", "ICS 309 Form", "W2s Form" and "S2s Form"
