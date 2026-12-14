@@ -173,6 +173,35 @@ Made on the `all-forms` branch.
   types are now "ICS 213", "ICS 205A", "ICS 309", "Hurricane Report" and
   "Severe Weather".
 
+## Settings menu and Theme Manager
+
+- **The Settings button opens a menu**:
+  - **Folder Settings…**: the FLMsg/FLAMP message folders (Add / Remove / Clear) and
+    the HTML save folder, with Apply and Cancel.
+  - **Theme Manager…** (below).
+  - **Automatic Folder Checking**: a tick item that turns folder watching on or off
+    straight away.
+  - **Clean Up Notes…**: moved here from the old Settings window; it explains what it
+    does and asks before starting.
+- **Theme Manager window** (replaces the old Custom Theme window):
+  - Theme list on the left: the built-in Auto, Light and Dark, then your own themes,
+    with New, Copy, Rename, Delete, Import… and Export… (`.mvtheme` files, checked on
+    import).
+  - A live preview of the main window on the right that redraws as soon as a color
+    changes.
+  - Colors in four tabs: **Main** (main color, main window background and text, panels,
+    note and search boxes), **Message List** (table and table header, background and
+    text), **Message** (viewed message background and text) and **Important Text**
+    (priority, PGP signed, StatRep Green / Yellow / Red). Items with both colors show
+    Background then Text on one line; every color has a Default button.
+  - Built-in themes can be edited as a draft; on Apply, the changes are saved as a new
+    theme with a name you choose, and the built-in theme stays as it was.
+  - Apply offers a restart when the look changes.
+  - An old Custom theme carries over as "My Theme".
+- The legend under the list says "Priority / critical" and "PGP signed" (no color
+  names, since those colors can now be changed).
+- Separator lines show in menus.
+
 ## Renamed to MsgViewer
 
 Made on the `msgviewer-rename` branch (December 2026).

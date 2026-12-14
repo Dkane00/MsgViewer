@@ -3,13 +3,26 @@ import subprocess
 import sys
 
 
-class AppTheme:
-    """Colours for the whole app.
+def complete(c):
+    """Add the colors that, unless a theme sets them, copy another color: the message
+    list (table) and its header follow the panels and the text, and the viewed message
+    follows the text boxes and the text. Returns c."""
+    c.setdefault('table_bg', c['container_bg'])
+    c.setdefault('table_fg', c['fg'])
+    c.setdefault('header_bg', c['container_bg'])
+    c.setdefault('header_fg', c['fg'])
+    c.setdefault('view_bg', c['content_bg'])
+    c.setdefault('view_fg', c['fg'])
+    return c
 
-    There are two colour sets, LIGHT (the app's original look) and DARK. At start-up
+
+class AppTheme:
+    """Colors for the whole app.
+
+    There are two color sets, LIGHT (the app's original look) and DARK. At start-up
     msgviewer.py calls AppTheme.apply() once, which picks the set (Auto follows the
     operating system), puts it in AppTheme.COLORS and gives Qt a matching palette.
-    Every widget reads its colours from AppTheme.COLORS, so changing theme needs a restart.
+    Every widget reads its colors from AppTheme.COLORS, so changing theme needs a restart.
     """
 
     LIGHT = {
@@ -51,7 +64,7 @@ class AppTheme:
         'disabled_bg': '#CCCCCC',
         'disabled_fg': '#666666',
         'row_line': '#E0E0E0',
-        'status_green': '#00CC00',     # StatRep status colours
+        'status_green': '#00CC00',     # StatRep status colors
         'status_orange': '#FFCC00',
         'status_red': '#FF0000',
         'status_gray': '#808080',
@@ -103,19 +116,38 @@ class AppTheme:
         'message_bg': '#262626',
     })
 
-    COLORS = dict(LIGHT)
-    THEMES = ['Auto', 'Light', 'Dark', 'Custom']
+    COLORS = complete(dict(LIGHT))
+    THEMES = ['Auto', 'Light', 'Dark', 'Custom']   # what apply() accepts ('Custom' = a user theme)
+    BUILT_IN = ['Auto', 'Light', 'Dark']           # shown in the Theme Manager, can't be changed
 
-    # Custom theme: what the user may change. Empty string = use the base theme's colour.
-    # Colours that carry a meaning (priority red, signed blue, StatRep statuses, errors,
+    # Custom theme: what the user may change. Empty string = use the base theme's color.
+    # Colors that carry a meaning (priority red, signed blue, StatRep statuses, errors,
     # saved/unsaved, Filters ON, Delete) are deliberately not in this list.
     CUSTOM_DEFAULT = {
         'base': 'Light',      # 'Light' or 'Dark' starting point
-        'accent': '',         # main colour: replaces the green
-        'background': '',     # window background
-        'panel': '',          # panels and the message list
-        'textbox': '',        # message, note and search boxes
+        'accent': '',         # main color: replaces the green
+        'background': '',     # main window background
+        'panel': '',          # panels
+        'textbox': '',        # note and search boxes (and the message, unless message_bg is set)
         'text': '',           # normal text
+        'table_bg': '',       # message list (table) background
+        'table_text': '',     # message list text (normal rows)
+        'header_bg': '',      # message list column headings
+        'header_text': '',
+        'message_bg': '',     # the message being viewed
+        'message_text': '',
+        'priority': '',       # important text: priority rows (red)
+        'signed': '',         # PGP signed rows (blue)
+        'status_green': '',   # StatRep statuses
+        'status_yellow': '',
+        'status_red': '',
+    }
+    # user theme setting -> the color it sets in a full color set
+    CUSTOM_TO_COLOR = {
+        'table_bg': 'table_bg', 'table_text': 'table_fg', 'header_bg': 'header_bg',
+        'header_text': 'header_fg', 'message_bg': 'view_bg', 'message_text': 'view_fg',
+        'priority': 'priority', 'signed': 'signed', 'status_green': 'status_green',
+        'status_yellow': 'status_orange', 'status_red': 'status_red',
     }
     current = 'Light'   # the theme actually in use ('Light' or 'Dark')
 
@@ -145,16 +177,16 @@ class AppTheme:
                     return False
         except Exception:
             pass
-        # Fall back to the colours Qt was given by the desktop theme
+        # Fall back to the colors Qt was given by the desktop theme
         if app is not None:
             from PyQt5.QtGui import QPalette
             return app.palette().color(QPalette.Window).lightness() < 128
         return False
 
-    # ------------------------------------------------------------------ colour maths
+    # ------------------------------------------------------------------ color maths
     @staticmethod
-    def _rgb(hex_colour):
-        h = hex_colour.lstrip('#')
+    def _rgb(hex_color):
+        h = hex_color.lstrip('#')
         return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
     @staticmethod
@@ -163,34 +195,34 @@ class AppTheme:
 
     @staticmethod
     def mix(a, b, amount_of_b):
-        """Blend two colours: 0 = all a, 1 = all b."""
+        """Blend two colors: 0 = all a, 1 = all b."""
         ra, rb = AppTheme._rgb(a), AppTheme._rgb(b)
         return AppTheme._hex([x + (y - x) * amount_of_b for x, y in zip(ra, rb)])
 
     @staticmethod
-    def lighten(colour, amount):
-        """Move a colour towards white (amount > 0) or black (amount < 0), 0..1."""
-        return AppTheme.mix(colour, '#FFFFFF' if amount > 0 else '#000000', abs(amount))
+    def lighten(color, amount):
+        """Move a color towards white (amount > 0) or black (amount < 0), 0..1."""
+        return AppTheme.mix(color, '#FFFFFF' if amount > 0 else '#000000', abs(amount))
 
     @staticmethod
-    def luminance(colour):
+    def luminance(color):
         def channel(v):
             v /= 255
             return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
-        r, g, b = (channel(v) for v in AppTheme._rgb(colour))
+        r, g, b = (channel(v) for v in AppTheme._rgb(color))
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
     @staticmethod
-    def readable_text_on(colour):
-        """White text on darker and medium colours (like the original green buttons),
+    def readable_text_on(color):
+        """White text on darker and medium colors (like the original green buttons),
         black text on light ones such as yellow."""
-        return '#FFFFFF' if AppTheme.luminance(colour) < 0.4 else '#000000'
+        return '#FFFFFF' if AppTheme.luminance(color) < 0.4 else '#000000'
 
     @staticmethod
-    def custom_colours(custom):
-        """Build a full colour set from the Custom settings: a Light/Dark base, the user's
-        main colour (every shade of it worked out the same way the green ones are), and
-        optional background/text colours. Meaning colours always come from the base."""
+    def custom_colors(custom):
+        """Build a full color set from the Custom settings: a Light/Dark base, the user's
+        main color (every shade of it worked out the same way the green ones are), and
+        optional background/text colors. Meaning colors always come from the base."""
         settings = dict(AppTheme.CUSTOM_DEFAULT, **(custom or {}))
         dark = settings['base'] == 'Dark'
         base = AppTheme.DARK if dark else AppTheme.LIGHT
@@ -228,11 +260,15 @@ class AppTheme:
             c['tag_on_hover'] = AppTheme.lighten(accent, 0.38)
         c['splitter_hover'] = c['primary_hover']
         c['tag_on_fg'] = AppTheme.readable_text_on(c['tag_on'])
+        complete(c)
+        for setting, key in AppTheme.CUSTOM_TO_COLOR.items():
+            if settings.get(setting):
+                c[key] = settings[setting]
         return c
 
     @staticmethod
     def apply(app, theme='Auto', custom=None):
-        """Pick the colour set for 'Auto', 'Light', 'Dark' or 'Custom' and style the whole
+        """Pick the color set for 'Auto', 'Light', 'Dark' or 'Custom' and style the whole
         app with it. Must be called before any window is created."""
         from PyQt5.QtWidgets import QStyleFactory
         if theme not in AppTheme.THEMES:
@@ -240,10 +276,10 @@ class AppTheme:
         AppTheme.COLORS.clear()
         if theme == 'Custom':
             dark = dict(AppTheme.CUSTOM_DEFAULT, **(custom or {}))['base'] == 'Dark'
-            AppTheme.COLORS.update(AppTheme.custom_colours(custom))
+            AppTheme.COLORS.update(AppTheme.custom_colors(custom))
         else:
             dark = AppTheme.system_prefers_dark(app) if theme == 'Auto' else theme == 'Dark'
-            AppTheme.COLORS.update(AppTheme.DARK if dark else AppTheme.LIGHT)
+            AppTheme.COLORS.update(complete(dict(AppTheme.DARK if dark else AppTheme.LIGHT)))
         AppTheme.current = 'Dark' if dark else 'Light'
         # Fusion looks the same on Linux, Windows, macOS and the Pi, and follows our palette
         # fully, instead of mixing in pieces of the desktop's own theme.
@@ -252,10 +288,35 @@ class AppTheme:
         app.setPalette(AppTheme.palette())
         return AppTheme.current
 
+    # ------------------------------------------------------------------ named themes
     @staticmethod
-    def palette():
+    def resolve(settings):
+        """Turn the saved settings into what apply() needs: ('Auto'|'Light'|'Dark', None) for a
+        built-in theme, or ('Custom', colors) for one of the user's own themes. Settings from
+        before the Theme Manager ('Custom' + custom_theme) still work."""
+        name = settings.get('theme', 'Auto')
+        user_themes = settings.get('user_themes') or {}
+        if name in user_themes:
+            return 'Custom', user_themes[name]
+        if name == 'Custom':
+            return 'Custom', settings.get('custom_theme', {})
+        return (name if name in AppTheme.BUILT_IN else 'Auto'), None
+
+    @staticmethod
+    def colors_for(theme, custom=None, app=None):
+        """The full color set for a theme, without changing the one in use. Returns
+        (colors, 'Light' or 'Dark')."""
+        if theme == 'Custom':
+            dark = dict(AppTheme.CUSTOM_DEFAULT, **(custom or {}))['base'] == 'Dark'
+            return AppTheme.custom_colors(custom), ('Dark' if dark else 'Light')
+        dark = AppTheme.system_prefers_dark(app) if theme == 'Auto' else theme == 'Dark'
+        return complete(dict(AppTheme.DARK if dark else AppTheme.LIGHT)), ('Dark' if dark else 'Light')
+
+    @staticmethod
+    def palette(c=None):
+        """A Qt palette for a color set (default: the one in use)."""
         from PyQt5.QtGui import QPalette, QColor
-        c = AppTheme.COLORS
+        c = c or AppTheme.COLORS
         p = QPalette()
         roles = {
             QPalette.Window: c['background'],
@@ -272,8 +333,8 @@ class AppTheme:
             QPalette.ToolTipText: c['fg'],
             QPalette.Link: c['signed'],
         }
-        for role, colour in roles.items():
-            p.setColor(role, QColor(colour))
+        for role, color in roles.items():
+            p.setColor(role, QColor(color))
         if hasattr(QPalette, 'PlaceholderText'):  # Qt 5.12+
             p.setColor(QPalette.PlaceholderText, QColor(c['muted']))
         for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
@@ -281,12 +342,30 @@ class AppTheme:
         return p
 
     class use_light:
-        """with AppTheme.use_light(): ...  -- temporarily use the light colours
+        """with AppTheme.use_light(): ...  -- temporarily use the light colors
         (for HTML that is saved or opened in a browser, which should always print well)."""
         def __enter__(self):
             self.saved = dict(AppTheme.COLORS)
             AppTheme.COLORS.clear()
-            AppTheme.COLORS.update(AppTheme.LIGHT)
+            AppTheme.COLORS.update(complete(dict(AppTheme.LIGHT)))
+
+        def __exit__(self, *exc):
+            AppTheme.COLORS.clear()
+            AppTheme.COLORS.update(self.saved)
+            return False
+
+    class for_message_view:
+        """with AppTheme.for_message_view(): ...  -- while building the HTML for the message
+        pane, use the theme's message background and text colors as the normal ones."""
+        def __enter__(self):
+            self.saved = dict(AppTheme.COLORS)
+            c = AppTheme.COLORS
+            if (c['view_bg'], c['view_fg']) != (c['content_bg'], c['fg']):
+                bg, fg = c['view_bg'], c['view_fg']
+                c.update(content_bg=bg, fg=fg, text=fg,
+                         muted=AppTheme.mix(fg, bg, 0.4),
+                         row_line=AppTheme.mix(bg, fg, 0.15),
+                         message_bg=AppTheme.mix(bg, fg, 0.05))
 
         def __exit__(self, *exc):
             AppTheme.COLORS.clear()
@@ -358,6 +437,11 @@ class AppTheme:
             margin-top: 8px;
             padding: 5px;
             color: {c['fg']};
+        }}
+        QMenu::separator {{
+            height: 1px;
+            background: {c['muted']};
+            margin: 4px 8px;
         }}
         QGroupBox::title {{
             subcontrol-origin: margin;

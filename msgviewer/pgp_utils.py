@@ -262,14 +262,14 @@ class SignatureViewer(QDialog):
             'unsigned': ("NOT SIGNED", c['muted']),
             'error': ("COULDN'T CHECK", c['error']),
         }
-        text, colour = banners.get(result.status, banners['error'])
+        text, color = banners.get(result.status, banners['error'])
         banner = QLabel(text)
         banner.setAlignment(Qt.AlignCenter)
         banner.setWordWrap(True)
         banner.setStyleSheet(f"""
             font-size: 15pt; font-weight: bold; padding: 12px; border-radius: 6px;
-            color: {colour}; border: 3px solid {colour};
-            background-color: {AppTheme.mix(c['content_bg'], colour, 0.12)};
+            color: {color}; border: 3px solid {color};
+            background-color: {AppTheme.mix(c['content_bg'], color, 0.12)};
         """)
         layout.addWidget(banner)
 

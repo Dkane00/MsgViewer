@@ -60,8 +60,10 @@ Claude Code (Anthropic). Details of each change are in the git history.
   and an unsaved-changes prompt; no flashing buttons.
 - Tags separate from notes: they save as soon as they're ticked, and have a
   show/hide section with a Tags button that brightens when tags are applied.
-- Light, Dark, Auto (follows the computer) and Custom themes; colors that
-  carry a meaning (priority red, signed blue, StatRep statuses) stay fixed.
+- Light, Dark, Auto (follows the computer) and your own themes, made in the
+  Theme Manager (live preview, import/export; table, header, message and
+  important-text colors can all be set).
+- Settings menu: Folder Settings, Theme Manager, Automatic Folder Checking.
 - Color legend under the list; round check icon.
 - Filters window: All/None buttons for form types and tags, a "Show Only"
   section (signed, priority, has note), and a date switch with a drop-down.
@@ -84,5 +86,5 @@ Claude Code (Anthropic). Details of each change are in the git history.
   GnuPG on Windows and macOS, and keeps Kleopatra as an option.
 
 New files added for these changes: `form_types.py`, `seen_messages.py`,
-`custom_theme_dialog.py`, `pgp_utils.py` (from KD9DSS), `flmsg_forms.py` and
+`theme_manager.py`, `pgp_utils.py` (from KD9DSS), `flmsg_forms.py` and
 `flmsg_forms/` (layouts from FLMsg), `tools/extract_flmsg_forms.py`.

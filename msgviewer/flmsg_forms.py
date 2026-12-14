@@ -470,7 +470,7 @@ def _fix_overlong_rows(body):
 
 def form_body(key, fields):
     """The form for the message pane: FLMsg's layout without the page wrapper, sized to
-    fit the pane, and without FLMsg's own colours so it follows the app theme."""
+    fit the pane, and without FLMsg's own colors so it follows the app theme."""
     body = form_html(key, fields)
     # Keep only the content (some FLMsg templates have no <body> tag at all)
     body = re.sub(r'<!DOCTYPE[^>]*>|</?html[^>]*>|</?head[^>]*>|</?body[^>]*>|<meta[^>]*>',
@@ -520,11 +520,11 @@ def form_body(key, fields):
         body = re.sub(r'(<table\b[^>]*?)\sborder\s*=\s*"?0"?', r'\1 border="1"', body, flags=re.IGNORECASE)
         body = re.sub(r'<table\b(?![^>]*\sborder\s*=)', '<table border="1"', body, flags=re.IGNORECASE)
         body = re.sub(r'(<table\b[^>]*?)\scellpadding\s*=\s*"?0"?', r'\1 cellpadding="3"', body, flags=re.IGNORECASE)
-    # Text FLMsg hides by colouring it white (a template version mark in Severe Weather)
-    # would show once colours are dropped, so remove it first
+    # Text FLMsg hides by coloring it white (a template version mark in Severe Weather)
+    # would show once colors are dropped, so remove it first
     body = re.sub(r'<span[^>]*color\s*:\s*(?:white|#fff(?:fff)?)\b[^>]*>.*?</span>', '', body,
                   flags=re.IGNORECASE | re.DOTALL)
-    # Colours: drop FLMsg's backgrounds and text colours (they clash with Dark theme)
+    # Colors: drop FLMsg's backgrounds and text colors (they clash with Dark theme)
     body = re.sub(r'\s(?:bgcolor|color)\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)', '', body, flags=re.IGNORECASE)
     body = re.sub(r'(?<![-\w])(?:background(?:-color)?|color)\s*:\s*[^;"}]+;?', '', body, flags=re.IGNORECASE)
     return body

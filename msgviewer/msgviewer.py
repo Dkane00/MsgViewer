@@ -24,7 +24,7 @@ from filter_dialog import FilterDialog
 from file_processor import FileProcessor
 from parser import Parser
 from tag_manager import TagManager
-from custom_theme_dialog import CustomThemeDialog
+from theme_manager import ThemeManagerDialog
 from seen_messages import SeenMessages
 from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type,
                         flmsg_key, is_priority, MESSAGE_EXTENSIONS)
@@ -157,22 +157,13 @@ def upgrade_from_flmsgviewer(program_dir):
     return done
 
 
-def saved_theme():
-    """The Theme choice from settings.json ('Auto' if none saved yet)."""
+def saved_theme_choice():
+    """What AppTheme.apply() needs for the saved theme: (theme, custom colors)."""
     try:
         with open(settings_file_path(), 'r', encoding='utf-8') as f:
-            return json.load(f).get('theme', 'Auto')
+            return AppTheme.resolve(json.load(f))
     except Exception:
-        return 'Auto'
-
-
-def saved_custom_theme():
-    """The Custom theme colours from settings.json (empty = plain Light)."""
-    try:
-        with open(settings_file_path(), 'r', encoding='utf-8') as f:
-            return json.load(f).get('custom_theme', {})
-    except Exception:
-        return {}
+        return 'Auto', None
 
 
 class OneLineRowDelegate(QStyledItemDelegate):
@@ -308,18 +299,18 @@ class OrphanedNotesDialog(QDialog):
 class DirectoriesDialog(QDialog):
     def __init__(self, settings, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Settings")
+        self.setWindowTitle("Folder Settings")
         self.settings = settings
         self.no_directories = not settings.get('directories', [])
         self.initUI()
 
     def initUI(self):
-        self.setMinimumSize(520, 520)
+        self.setMinimumSize(520, 400)
         layout = QVBoxLayout(self)
         layout.setSpacing(15)
         layout.setContentsMargins(10, 10, 10, 10)
 
-        # Add/Remove/Clear buttons at the top
+        # Add/Remove/Clear buttons (shown under the folder list)
         file_btn_layout = QHBoxLayout()
         file_btn_layout.setSpacing(10)
         add_btn = QPushButton("Add")
@@ -328,21 +319,19 @@ class DirectoriesDialog(QDialog):
         remove_btn.clicked.connect(self.remove_directory)
         clear_btn = QPushButton("Clear")
         clear_btn.clicked.connect(self.clear_directories)
-        cleanup_btn = QPushButton("Clean Up Notes")
-        cleanup_btn.clicked.connect(self.clean_up_notes)
         file_btn_layout.addWidget(add_btn)
         file_btn_layout.addWidget(remove_btn)
         file_btn_layout.addWidget(clear_btn)
-        file_btn_layout.addWidget(cleanup_btn)
-        layout.addLayout(file_btn_layout)
+        file_btn_layout.addStretch()
 
-        # File Directories
-        file_group = QGroupBox("File Directories")
+        # Message folders (where FLMsg and FLAMP save received messages)
+        file_group = QGroupBox("Message Folders (FLMsg and FLAMP)")
         self.file_layout = QVBoxLayout()
         self.file_layout.setContentsMargins(10, 10, 10, 10)
         self.file_list = QListWidget()
         self.file_list.addItems(self.settings.get('directories', []))
-        self.welcome_label = QLabel("Please add message directories.")
+        self.file_list.setToolTip("Usually ~/.nbems/ICS/messages (FLMsg) and ~/.nbems/FLAMP/rx (FLAMP)")
+        self.welcome_label = QLabel("Please add your FLMsg and FLAMP message folders.")
         self.welcome_label.setStyleSheet(f"font-weight: bold; font-size: 12pt; color: {AppTheme.COLORS['error']}; text-align: center;")
         self.welcome_label.setWordWrap(True)
         if self.no_directories:
@@ -351,15 +340,12 @@ class DirectoriesDialog(QDialog):
         else:
             self.file_layout.addWidget(self.file_list)
             self.welcome_label.setVisible(False)
+        self.file_layout.addLayout(file_btn_layout)
         file_group.setLayout(self.file_layout)
-        layout.addWidget(file_group)
-        self.auto_refresh_checkbox = QCheckBox("Refresh the list automatically when new messages arrive")
-        self.auto_refresh_checkbox.setChecked(self.settings.get('auto_refresh', True))
-        self.auto_refresh_checkbox.setToolTip("Watches the folders above; the Refresh button still works either way")
-        layout.addWidget(self.auto_refresh_checkbox)
+        layout.addWidget(file_group, 1)
 
-        # HTML Save Directory
-        html_group = QGroupBox("HTML Save Directory")
+        # Where Save to HTML puts its pages
+        html_group = QGroupBox("HTML Save Folder")
         html_layout = QHBoxLayout()
         html_layout.setContentsMargins(10, 10, 10, 10)
         self.html_path = QLineEdit(self.settings.get('html_save_directory', os.path.join(os.path.dirname(os.path.abspath(__file__)), "Saved_HTML")))
@@ -371,44 +357,12 @@ class DirectoriesDialog(QDialog):
         html_group.setLayout(html_layout)
         layout.addWidget(html_group)
 
-        # Appearance
-        theme_group = QGroupBox("Appearance")
-        theme_layout = QVBoxLayout()
-        theme_layout.setContentsMargins(10, 10, 10, 10)
-        theme_row = QHBoxLayout()
-        theme_row.addWidget(QLabel("Theme:"))
-        self.theme_combo = QComboBox()
-        self.theme_combo.addItems(AppTheme.THEMES)
-        self.theme_combo.setCurrentText(self.settings.get('theme', 'Auto'))
-        self.theme_combo.setToolTip("Auto follows your computer's light/dark setting")
-        theme_row.addWidget(self.theme_combo)
-        self.custom_theme = dict(self.settings.get('custom_theme', {}))
-        self.customize_button = QPushButton("Customize...")
-        self.customize_button.setToolTip("Choose your own main colour, backgrounds and text colour")
-        self.customize_button.clicked.connect(self.open_custom_theme)
-        self.customize_button.setEnabled(self.theme_combo.currentText() == 'Custom')
-        theme_row.addWidget(self.customize_button)
-        self.theme_combo.currentTextChanged.connect(self._theme_choice_changed)
-        theme_row.addStretch()
-        theme_layout.addLayout(theme_row)
-        theme_hint = QLabel(f"Auto follows your computer's light/dark setting (currently {AppTheme.current}). "
-                            "A change takes effect after the viewer restarts.")
-        theme_hint.setWordWrap(True)
-        theme_hint.setStyleSheet(f"font-size: 10pt; color: {AppTheme.COLORS['muted']}; border: none;")
-        theme_layout.addWidget(theme_hint)
-        theme_group.setLayout(theme_layout)
-        layout.addWidget(theme_group)
-
-        # Help Text
-        help_label = QLabel("Notes are moved to MyNotesAnnotations/Orphaned_Notes with unique names (e.g., note_1.txt). Recover by moving them back to MyNotesAnnotations or adding the correct directory.")
-        help_label.setWordWrap(True)
-        help_label.setStyleSheet(f"font-size: 10pt; color: {AppTheme.COLORS['muted']};")
-        layout.addWidget(help_label)
-
         # Buttons
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(10)
+        btn_layout.addStretch()
         apply_btn = QPushButton("Apply")
+        apply_btn.setDefault(True)
         apply_btn.clicked.connect(self.accept)
         self.cancel_btn = QPushButton("Cancel")
         self.cancel_btn.clicked.connect(self.reject)
@@ -439,7 +393,7 @@ class DirectoriesDialog(QDialog):
             if self.file_list.count() > 0 and self.file_layout.indexOf(self.welcome_label) >= 0:
                 self.file_layout.removeWidget(self.welcome_label)
                 self.welcome_label.setVisible(False)
-                self.file_layout.addWidget(self.file_list)
+                self.file_layout.insertWidget(0, self.file_list)
                 self.file_list.setVisible(True)
                 self.file_layout.update()
             self.update_cancel_button()
@@ -452,7 +406,7 @@ class DirectoriesDialog(QDialog):
         if self.file_list.count() == 0 and self.file_layout.indexOf(self.welcome_label) < 0:
             self.file_layout.removeWidget(self.file_list)
             self.file_list.setVisible(False)
-            self.file_layout.addWidget(self.welcome_label)
+            self.file_layout.insertWidget(0, self.welcome_label)
             self.welcome_label.setVisible(True)
             self.file_layout.update()
         self.update_cancel_button()
@@ -471,7 +425,7 @@ class DirectoriesDialog(QDialog):
         if self.file_layout.indexOf(self.welcome_label) < 0:
             self.file_layout.removeWidget(self.file_list)
             self.file_list.setVisible(False)
-            self.file_layout.addWidget(self.welcome_label)
+            self.file_layout.insertWidget(0, self.welcome_label)
             self.welcome_label.setVisible(True)
             self.file_layout.update()
         self.update_cancel_button()
@@ -481,40 +435,15 @@ class DirectoriesDialog(QDialog):
         if path:
             self.html_path.setText(path)
 
-    def clean_up_notes(self):
-        if not self.file_list.count():
-            QMessageBox.warning(self, "No Directories", "No directories selected. Add directories to check for orphaned notes.", QMessageBox.Ok)
-            return
-        reply = QMessageBox.question(self, "Add Directories", 
-                                     "Ensure all directories containing message files (including archives) are added. Add directories now?",
-                                     QMessageBox.Yes | QMessageBox.No)
-        if reply == QMessageBox.Yes:
-            self.add_directory()
-        dialog = OrphanedNotesDialog(self.parent().notes_dir, self.get_directories(), self.parent())
-        dialog.exec_()
-        self.refresh_directories()
-
     def get_directories(self):
         return [self.file_list.item(i).text() for i in range(self.file_list.count())]
-
-    def _theme_choice_changed(self, theme):
-        self.customize_button.setEnabled(theme == 'Custom')
-        if theme == 'Custom' and not self.custom_theme:
-            self.open_custom_theme()  # first time: go straight to picking colours
-
-    def open_custom_theme(self):
-        dialog = CustomThemeDialog(self.custom_theme, self)
-        if dialog.exec_():
-            self.custom_theme = dialog.get_custom()
 
     def get_settings(self):
         return {
             'directories': self.get_directories(),
             'html_save_directory': self.html_path.text(),
-            'theme': self.theme_combo.currentText(),
-            'custom_theme': self.custom_theme,
-            'auto_refresh': self.auto_refresh_checkbox.isChecked(),
         }
+
 
 class FileViewerApp(QMainWindow):
     # Columns of the message list. The file path is stored on column 0 (Qt.UserRole).
@@ -593,7 +522,7 @@ class FileViewerApp(QMainWindow):
     STATUS_TIMEOUTS = {'info': 5000, 'new': 15000, 'warning': 30000, 'error': 0}
 
     def show_styled_message(self, text, timeout, color):
-        """Older calls pass a colour; it now just picks the kind of message.
+        """Older calls pass a color; it now just picks the kind of message.
         (The timeout passed in is no longer used: each kind has its own.)"""
         level = {'#CC0000': 'error', '#800000': 'warning'}.get(color.upper(), 'info')
         self.set_status(text, level)
@@ -734,8 +663,8 @@ class FileViewerApp(QMainWindow):
         button_row = QHBoxLayout()
         button_row.setSpacing(2)
         self.directories_button = self.create_styled_button('Settings', AppTheme.COLORS['primary'])
-        self.directories_button.clicked.connect(self.open_directories_dialog)
-        self.directories_button.setToolTip("Message folders, HTML save folder and theme")
+        self.directories_button.clicked.connect(self.show_settings_menu)
+        self.directories_button.setToolTip("Folder settings, theme manager and automatic folder checking")
         button_row.addWidget(self.directories_button)
         self.refresh_button = self.create_styled_button('Refresh', AppTheme.COLORS['primary'])
         self.refresh_button.clicked.connect(self.reload_directory)
@@ -758,7 +687,7 @@ class FileViewerApp(QMainWindow):
         return button
 
     def _button_stylesheet(self, color, text_color=None, hover=None):
-        """The normal button look, in the given background colour."""
+        """The normal button look, in the given background color."""
         return (f"""
             QPushButton {{
                 background-color: {color};
@@ -823,25 +752,36 @@ class FileViewerApp(QMainWindow):
         header.setToolTip("Drag a heading to move a column; click to sort; right-click to reset")
         header.setContextMenuPolicy(Qt.CustomContextMenu)
         header.customContextMenuRequested.connect(self._create_header_context_menu)
+        c = AppTheme.COLORS
         self.file_treeview.setStyleSheet(f"""
-            background-color: {AppTheme.COLORS['container_bg']};
-            color: {AppTheme.COLORS['fg']};
-            border: 1px solid {AppTheme.COLORS['border']};
+            QTreeWidget {{
+                background-color: {c['table_bg']};
+                color: {c['table_fg']};
+                border: 1px solid {c['border']};
+            }}
+            QHeaderView::section {{
+                background-color: {c['header_bg']};
+                color: {c['header_fg']};
+                border: none;
+                border-right: 1px solid {c['row_line']};
+                border-bottom: 1px solid {c['row_line']};
+                padding: 2px 4px;
+            }}
         """)
         self._set_default_column_widths()
         self.file_treeview.header().setStretchLastSection(True)
         self.left_frame_layout.addWidget(self.file_treeview)
-        # What the row colours and icons mean
+        # What the row colors and icons mean
         c = AppTheme.COLORS
         icon_dir = os.path.dirname(os.path.abspath(__file__))
         icon = lambda name: f"<img src='{Path(icon_dir, name).as_posix()}' width='14' height='14' style='vertical-align: middle;'>"
         self.legend_label = QLabel(
-            f"<span style='color:{c['priority']}; font-weight:bold;'>{icon('warning.png')} Red = Priority / critical</span>"
-            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['signed']}; font-weight:bold;'>Blue = PGP signed</span>"
+            f"<span style='color:{c['priority']}; font-weight:bold;'>{icon('warning.png')} Priority / critical</span>"
+            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['signed']}; font-weight:bold;'>PGP signed</span>"
             f"&nbsp;&nbsp;&nbsp;<span style='color:{c['fg']};'>{icon('check.png')} = Has a note</span>"
             f"&nbsp;&nbsp;&nbsp;<span style='color:{c['fg']};'><b>Bold</b> = New (not opened yet)</span>")
         self.legend_label.setStyleSheet(f"border: none; padding: 0 2px; color: {c['fg']};")
-        self.legend_label.setToolTip("Red rows: priority above Routine, or a StatRep map pin that isn't Green")
+        self.legend_label.setToolTip("Priority rows: priority above Routine, or a StatRep map pin that isn't Green")
         self.left_frame_layout.addWidget(self.legend_label)
         self.scrollbar = QScrollBar()
         self.file_treeview.setVerticalScrollBar(self.scrollbar)
@@ -887,8 +827,8 @@ class FileViewerApp(QMainWindow):
             font-size: 12pt;
             font-family: Arial, sans-serif;
             line-height: 1.5;
-            background-color: {AppTheme.COLORS['content_bg']};
-            color: {AppTheme.COLORS['fg']};
+            background-color: {AppTheme.COLORS['view_bg']};
+            color: {AppTheme.COLORS['view_fg']};
             padding: 10px;
             border: 1px solid {AppTheme.COLORS['border']};
             border-radius: 5px;
@@ -991,7 +931,7 @@ class FileViewerApp(QMainWindow):
     def _create_status_bar(self):
         c = AppTheme.COLORS
         self.statusBar = QStatusBar()
-        # Quiet: the window's own colours and font, with a thin line above
+        # Quiet: the window's own colors and font, with a thin line above
         self.statusBar.setStyleSheet(f"""
             QStatusBar {{
                 background: {c['background']};
@@ -1077,11 +1017,11 @@ class FileViewerApp(QMainWindow):
             }
             # Red = priority/critical, blue = PGP signed, black = normal. Whole row, every
             # column, so a dark system theme can't draw any of it white-on-white.
-            colour = QColor(AppTheme.COLORS['priority'] if highlight else
-                            AppTheme.COLORS['signed'] if has_signature else AppTheme.COLORS['fg'])
+            color = QColor(AppTheme.COLORS['priority'] if highlight else
+                            AppTheme.COLORS['signed'] if has_signature else AppTheme.COLORS['table_fg'])
             for col, text in values.items():
                 item.setText(col, self._list_text(text))
-                item.setForeground(col, QBrush(colour))
+                item.setForeground(col, QBrush(color))
             item.setToolTip(self.COL_SUBJECT, self._list_text(summary.get('subject', '')))
             item.setToolTip(self.COL_FILE, file_path)
             item.setData(0, Qt.UserRole, file_path)
@@ -1213,7 +1153,7 @@ class FileViewerApp(QMainWindow):
         folders = len(self.folder_watcher.directories())
         self.refresh_state_label.setToolTip(
             f"Watching {folders} folders for new messages" if auto
-            else "Auto-refresh is off (Settings). Use Refresh to update the list.")
+            else "Automatic folder checking is off (Settings menu). Use Refresh to update the list.")
 
     def _watch_tree(self, top):
         already = set(self.folder_watcher.directories())
@@ -1354,15 +1294,15 @@ class FileViewerApp(QMainWindow):
         for cb in self.tag_checkboxes.values():
             cb.setEnabled(has_file)
         if not has_file:
-            text, colour = "Note — select a message", AppTheme.COLORS['muted']
+            text, color = "Note — select a message", AppTheme.COLORS['muted']
         elif self.note_changed:
-            text, colour = "Note — unsaved changes", AppTheme.COLORS['unsaved']
+            text, color = "Note — unsaved changes", AppTheme.COLORS['unsaved']
         elif saved_text:
-            text, colour = "Note — saved \u2713", AppTheme.COLORS['saved']
+            text, color = "Note — saved \u2713", AppTheme.COLORS['saved']
         else:
-            text, colour = "Note — none yet", AppTheme.COLORS['muted']
+            text, color = "Note — none yet", AppTheme.COLORS['muted']
         self.note_status_label.setText(text)
-        self.note_status_label.setStyleSheet(f"font-weight: bold; color: {colour}; border: none;")
+        self.note_status_label.setStyleSheet(f"font-weight: bold; color: {color}; border: none;")
         self.save_note_button.setEnabled(has_file and self.note_changed)
         self.delete_button.setEnabled(has_file and (self.note_changed or bool(saved_text)))
 
@@ -1378,27 +1318,77 @@ class FileViewerApp(QMainWindow):
                     item.setIcon(0, QIcon(os.path.join(script_dir, 'check.png')) if has_note else QIcon())
                 break
 
+    # ------------------------------------------------------------------ Settings menu
+    def show_settings_menu(self):
+        """The Settings button opens a menu: Folder Settings, Theme Manager, automatic
+        folder checking (tick on/off) and Clean Up Notes."""
+        menu = QMenu(self)
+        menu.addAction("Folder Settings...", self.open_directories_dialog)
+        menu.addAction("Theme Manager...", self.open_theme_manager)
+        menu.addSeparator()
+        auto = menu.addAction("Automatic Folder Checking")
+        auto.setCheckable(True)
+        auto.setChecked(self.load_settings().get('auto_refresh', True))
+        auto.setToolTip("Refresh the list by itself when FLMsg or FLAMP saves a new message")
+        auto.toggled.connect(self.set_auto_refresh)
+        menu.addSeparator()
+        menu.addAction("Clean Up Notes...", self.clean_up_notes)
+        menu.setToolTipsVisible(True)
+        button = self.directories_button
+        menu.setMinimumWidth(button.width())
+        menu.exec_(button.mapToGlobal(button.rect().bottomLeft()))
+
+    def set_auto_refresh(self, on):
+        self.save_settings({'auto_refresh': bool(on)})
+        self._setup_folder_watcher()
+        self.set_status(f"Automatic folder checking {'on' if on else 'off'}")
+
+    def open_theme_manager(self):
+        settings = self.load_settings()
+        dialog = ThemeManagerDialog(settings, self)
+        if not dialog.exec_():
+            return
+        new_settings = dialog.get_settings()
+        before = AppTheme.resolve(settings)
+        self.save_settings(new_settings)
+        after = AppTheme.resolve(self.load_settings())
+        if after != before:
+            reply = QMessageBox.question(
+                self, "Restart to Change Theme",
+                f"The {new_settings['theme']} theme will be used after MsgViewer restarts.\n\nRestart now?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+            if reply == QMessageBox.Yes:
+                self.restart_app()
+
+    def clean_up_notes(self):
+        """Move notes whose message file can't be found to MyNotesAnnotations/Orphaned_Notes."""
+        if not self.selected_directories:
+            QMessageBox.warning(self, "No Message Folders",
+                                "Add your message folders in Settings > Folder Settings first.", QMessageBox.Ok)
+            return
+        reply = QMessageBox.question(
+            self, "Clean Up Notes",
+            "Notes are checked against the message folders in Folder Settings. Make sure every "
+            "folder with message files (including archives) is listed there first.\n\n"
+            "Notes whose message can't be found are moved to MyNotesAnnotations/Orphaned_Notes "
+            "with unique names. To recover one, move it back to MyNotesAnnotations or add the "
+            "missing folder.\n\nContinue?",
+            QMessageBox.Yes | QMessageBox.No)
+        if reply != QMessageBox.Yes:
+            return
+        OrphanedNotesDialog(self.notes_dir, self.selected_directories, self).exec_()
+        self.reload_directory()
+
     def open_directories_dialog(self):
         settings = self.load_settings()
         dialog = DirectoriesDialog(settings, self)
         if dialog.exec_():
             new_settings = dialog.get_settings()
-            old_theme = settings.get('theme', 'Auto')
             self.selected_directories = new_settings['directories']
             self.update_directory_list()
             self.save_settings(new_settings)
             self.process_directory_files(self.selected_directories)
             self._setup_folder_watcher()
-            theme_changed = new_settings['theme'] != old_theme or (
-                new_settings['theme'] == 'Custom'
-                and new_settings['custom_theme'] != settings.get('custom_theme', {}))
-            if theme_changed:
-                reply = QMessageBox.question(
-                    self, "Restart to Change Theme",
-                    f"The {new_settings['theme']} theme will be used after the viewer restarts.\n\nRestart now?",
-                    QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
-                if reply == QMessageBox.Yes:
-                    self.restart_app()
         elif not self.selected_directories:
             # Show warning if no directories selected
             self.show_styled_message("No message file directories selected, please add directories to continue", 6000, "#CC0000")
@@ -2498,7 +2488,9 @@ class FileViewerApp(QMainWindow):
             if not content.strip():
                 raise ValueError("File is empty or contains only whitespace")
             self.text_content.clear()
-            self.text_content.insertHtml(self.display_content(content, form_type, self.current_file_path))
+            with AppTheme.for_message_view():  # the theme's message background/text colors
+                html = self.display_content(content, form_type, self.current_file_path)
+            self.text_content.insertHtml(html)
             self.text_content.moveCursor(QTextCursor.Start)
         except Exception as e:
             self.set_status(f"Couldn't read {Path(self.current_file_path).name}", 'error')
@@ -2608,11 +2600,11 @@ class FileViewerApp(QMainWindow):
         active = bool(parts)
         background = AppTheme.COLORS['filter_on'] if active else AppTheme.COLORS['primary']
         hover = AppTheme.COLORS['filter_on_hover'] if active else AppTheme.COLORS['primary_hover']
-        text_colour = 'black' if active else AppTheme.COLORS['button_fg']  # black on amber, else like the other buttons
+        text_color = 'black' if active else AppTheme.COLORS['button_fg']  # black on amber, else like the other buttons
         self.filter_button.setStyleSheet(f"""
             QPushButton {{
                 background-color: {background};
-                color: {text_colour};
+                color: {text_color};
                 font-weight: bold;
                 border: 3px solid {AppTheme.COLORS['border']};
                 padding: 2px 4px;
@@ -2620,7 +2612,7 @@ class FileViewerApp(QMainWindow):
             }}
             QPushButton:hover {{
                 background-color: {hover};
-                color: {text_colour};
+                color: {text_color};
             }}
         """)
         self.filter_button.setText("Filters: ON" if active else "Filters")
@@ -2639,7 +2631,7 @@ class FileViewerApp(QMainWindow):
 if __name__ == '__main__':
     os.environ['QT_QPA_PLATFORMTHEME'] = os.environ.get('QT_QPA_PLATFORMTHEME', 'gtk')
     app = QApplication(sys.argv)
-    AppTheme.apply(app, saved_theme(), saved_custom_theme())  # Auto / Light / Dark / Custom
+    AppTheme.apply(app, *saved_theme_choice())  # Auto / Light / Dark / one of the user's themes
     ex = FileViewerApp()
     ex.show()
     sys.exit(app.exec_())
