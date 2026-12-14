@@ -64,8 +64,8 @@ class AppTheme:
         'disabled_bg': '#CCCCCC',
         'disabled_fg': '#666666',
         'row_line': '#E0E0E0',
-        'status_green': '#00CC00',     # StatRep status colors
-        'status_orange': '#FFCC00',
+        'status_green': '#008A00',     # StatRep status colors (dark enough to read on white;
+        'status_orange': '#946C00',    #   were #00CC00 and #FFCC00 before 2026-12-14)
         'status_red': '#FF0000',
         'status_gray': '#808080',
         'accent': '#16A085',           # B2s headings
@@ -337,19 +337,31 @@ class AppTheme:
     # shown in the Theme Manager, can't be changed (only copied, or edited into a new theme)
     BUILT_IN = ['Auto', 'Light'] + LIGHT_PRESETS + ['Dark'] + DARK_PRESETS
 
-    # Readability of the important text. Each important color is checked against the
-    # backgrounds it is drawn on. MIN_CONTRAST is the WCAG minimum for bold/large text.
-    MIN_CONTRAST = 3.0
-    IMPORTANT = [   # (setting, color key, label, [backgrounds it is drawn on])
-        ('priority', 'priority', "Priority / critical", ['table', 'panel', 'message']),
-        ('signed', 'signed', "PGP signed", ['table', 'panel']),
-        ('status_green', 'status_green', "StatRep Green", ['message']),
-        ('status_yellow', 'status_orange', "StatRep Yellow", ['message']),
-        ('status_red', 'status_red', "StatRep Red", ['message']),
+    # Readability. Each text color is checked against the backgrounds it is drawn on.
+    # Minimums are the WCAG ones: 4.5 to 1 for normal text, 3 to 1 for the bold
+    # important text (priority, signed and StatRep colors).
+    MIN_CONTRAST = 3.0          # important text
+    MIN_TEXT_CONTRAST = 4.5     # normal text
+    # (setting, the settings it falls back to when not set, color key, label,
+    #  [backgrounds it is drawn on], minimum contrast, important?)
+    CHECKS = [
+        ('priority', (), 'priority', "Priority / critical text", ['table', 'panel', 'message'], 3.0, True),
+        ('signed', (), 'signed', "PGP signed text", ['table', 'panel'], 3.0, True),
+        ('status_green', (), 'status_green', "StatRep Green text", ['message'], 3.0, True),
+        ('status_yellow', (), 'status_orange', "StatRep Yellow text", ['message'], 3.0, True),
+        ('status_red', (), 'status_red', "StatRep Red text", ['message'], 3.0, True),
+        ('text', (), 'fg', "Main window text", ['window', 'panel', 'boxes'], 4.5, False),
+        ('table_text', ('text',), 'table_fg', "Table text", ['table'], 4.5, False),
+        ('header_text', ('text',), 'header_fg', "Table header text", ['header'], 4.5, False),
+        ('message_text', ('text',), 'view_fg', "Viewed message text", ['message'], 4.5, False),
     ]
+    IMPORTANT = [(c[0], c[2], c[3], c[4]) for c in CHECKS if c[6]]
     BACKGROUNDS = {   # name: (color key, label, the settings that set it)
+        'window': ('background', "the main window background", ('background',)),
+        'panel': ('container_bg', "the panel background", ('panel',)),
+        'boxes': ('content_bg', "the note and search box background", ('textbox',)),
         'table': ('table_bg', "the table background", ('table_bg', 'panel')),
-        'panel': ('container_bg', "the panel background (color legend)", ('panel',)),
+        'header': ('header_bg', "the table header background", ('header_bg', 'panel')),
         'message': ('view_bg', "the viewed message background", ('message_bg', 'textbox')),
     }
 
@@ -508,25 +520,30 @@ class AppTheme:
 
     @staticmethod
     def readability_problems(settings, only=None):
-        """Important text that would be hard to read in a theme (settings as a user theme
-        stores them). A pair is only judged when the theme sets the important color or the
-        background itself, so the original Light/Dark colors are left as they are.
-        only: judge just this important setting (all its backgrounds, set or not).
-        Returns a list of dicts: setting, label, color, background, bg_label, bg_color, ratio."""
+        """Text that would be hard to read in a theme (settings as a user theme stores them).
+        A pair is only judged when the theme sets the text color or the background itself,
+        so colors a theme doesn't touch are left as they are.
+        only: judge just the text colors this setting changes (all their backgrounds).
+        Returns a list of dicts: setting, label, color, bg_label, bg_color, ratio, minimum,
+        important (True for priority/signed/StatRep text: those must be fixed; normal text
+        only gets a warning)."""
         settings = dict(AppTheme.CUSTOM_DEFAULT, **(settings or {}))
         c = AppTheme.custom_colors(settings)
         problems = []
-        for setting, key, label, backgrounds in AppTheme.IMPORTANT:
-            if only and setting != only:
+        for setting, fallbacks, key, label, backgrounds, minimum, important in AppTheme.CHECKS:
+            own = settings.get(setting)
+            text_set = bool(own) or any(settings.get(f) for f in fallbacks)
+            if only and not (only == setting or (only in fallbacks and not own)):
                 continue
             for bg in backgrounds:
                 bg_key, bg_label, bg_settings = AppTheme.BACKGROUNDS[bg]
-                if not (only or settings.get(setting) or any(settings.get(s) for s in bg_settings)):
+                if not (only or text_set or any(settings.get(x) for x in bg_settings)):
                     continue
                 ratio = AppTheme.contrast(c[key], c[bg_key])
-                if ratio < AppTheme.MIN_CONTRAST:
-                    problems.append(dict(setting=setting, label=label, color=c[key], background=bg,
-                                         bg_label=bg_label, bg_color=c[bg_key], ratio=ratio))
+                if ratio < minimum:
+                    problems.append(dict(setting=setting, label=label, color=c[key], bg_label=bg_label,
+                                         bg_color=c[bg_key], ratio=ratio, minimum=minimum,
+                                         important=important))
         return problems
 
     @staticmethod

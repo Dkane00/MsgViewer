@@ -203,6 +203,11 @@ Made on the `all-forms` branch.
     message background can't be picked, and the window explains why. If a background
     change makes important text hard to read, a warning shows under the colors and Apply
     waits until it's fixed.
+  - **Normal text is checked too** (main window, table, table header and viewed message
+    text, against 4.5 to 1), but only as a warning: a hard-to-read color shows a popup
+    with **Apply Anyway** and **Cancel**, and Apply Anyway uses it.
+- The Light theme's StatRep **Green** and **Yellow** are darker (#008A00 and #946C00), so
+  they can be read on white; the old #00CC00 and #FFCC00 were 2.2 and 1.5 to 1.
   - Built-in themes can be edited as a draft; on Apply, the changes are saved as a new
     theme with a name you choose, and the built-in theme stays as it was.
   - Apply offers a restart when the look changes.

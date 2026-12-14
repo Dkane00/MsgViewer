@@ -509,8 +509,9 @@ class ThemeManagerDialog(QDialog):
         problems = AppTheme.readability_problems(self._settings(name))
         self.problem_label.setVisible(bool(problems))
         self.problem_label.setText("\u26a0 Hard to read: " + "; ".join(
-            f"{p['label']} on {p['bg_label']} ({p['ratio']:.1f} to 1)" for p in problems)
-            + ". Change these before pressing Apply." if problems else "")
+            f"{p['label']} on {p['bg_label']} ({p['ratio']:.1f} to 1, needs {p['minimum']:g})" for p in problems)
+            + (". The important text ones must be changed before Apply." if any(p['important'] for p in problems)
+               else ". You can still apply it.") if problems else "")
 
     def _base_changed(self, base):
         self._editable()['base'] = base
@@ -524,29 +525,49 @@ class ThemeManagerDialog(QDialog):
             self._set(key, color.name().upper())
 
     def _set(self, key, value):
-        important = {setting for setting, *_ in AppTheme.IMPORTANT}
-        if key in important and value:
+        text_settings = {check[0] for check in AppTheme.CHECKS}
+        if key in text_settings and value:
             trial = dict(self._settings(), **{key: value})
             problems = AppTheme.readability_problems(trial, only=key)
-            if problems:
+            if any(p['important'] for p in problems):
                 self._too_hard_to_read(value, problems)
+                return
+            if problems and not self._use_anyway(value, problems):
                 return
         self._editable()[key] = value
         self._after_edit()
 
+    @staticmethod
+    def _problem_lines(problems):
+        """One short line per background, then which way to go and the minimum."""
+        lines = [f"\u2022 {p['bg_label'][4:].capitalize()} ({p['bg_color']}): {p['ratio']:.1f} to 1"
+                 for p in problems]
+        darker = sum(AppTheme.luminance(p['bg_color']) > 0.18 for p in problems) * 2 >= len(problems)
+        return ("\n".join(lines) + f"\n\nNeeds at least {problems[0]['minimum']:g} to 1. "
+                f"A {'darker' if darker else 'lighter'} color would be easier to read.")
+
     def _too_hard_to_read(self, value, problems):
         """Explain why an important-text color was not used."""
-        lines = []
-        for p in problems:
-            way = "darker" if AppTheme.luminance(p['bg_color']) > 0.18 else "lighter"
-            lines.append(f"\u2022 on {p['bg_label']} ({p['bg_color']}): contrast {p['ratio']:.1f} to 1 "
-                         f"\u2014 try a {way} color")
-        QMessageBox.warning(
-            self, "Color Too Hard to Read",
-            f"{value} can't be used for {problems[0]['label']} text: it would be hard to read\n\n"
-            + "\n".join(lines)
-            + f"\n\nImportant text needs a contrast of at least {AppTheme.MIN_CONTRAST:.0f} to 1 "
-              "with every background it is shown on.")
+        box = QMessageBox(QMessageBox.Warning, "Color Too Hard to Read",
+            f"{value} can't be used for {problems[0]['label']}. It would be hard to read on:\n\n"
+            + self._problem_lines(problems)
+            + "\n\nPriority, PGP signed and StatRep colors have to stand out, so this can't be skipped.",
+            parent=self)
+        box.setStyleSheet("QLabel { min-width: 440px; }")
+        box.exec_()
+
+    def _use_anyway(self, value, problems):
+        """Warn that a normal-text color is hard to read. Returns True for Apply Anyway."""
+        box = QMessageBox(QMessageBox.Warning, "Hard to Read",
+                          f"{value} may be hard to read as {problems[0]['label']} on:\n\n"
+                          + self._problem_lines(problems)
+                          + "\n\nUse it anyway?", parent=self)
+        box.setStyleSheet("QLabel { min-width: 440px; }")
+        anyway = box.addButton("Apply Anyway", QMessageBox.AcceptRole)
+        box.addButton(QMessageBox.Cancel)
+        box.setDefaultButton(QMessageBox.Cancel)
+        box.exec_()
+        return box.clickedButton() is anyway
 
     # ------------------------------------------------------------------ list buttons
     def _ask_name(self, title, label, start=""):
@@ -668,15 +689,15 @@ class ThemeManagerDialog(QDialog):
         """An edited built-in theme is saved as a new theme: ask for its name first.
         Cancelling the name keeps the Theme Manager open."""
         name = self.selected()
-        problems = AppTheme.readability_problems(self._settings(name))
+        problems = [p for p in AppTheme.readability_problems(self._settings(name)) if p['important']]
         if problems:
             QMessageBox.warning(
                 self, "Hard to Read",
                 f"Some important text in {name} would be hard to read:\n\n"
                 + "\n".join(f"\u2022 {p['label']} ({p['color']}) on {p['bg_label']} ({p['bg_color']}): "
-                             f"{p['ratio']:.1f} to 1" for p in problems)
-                + f"\n\nImportant text needs at least {AppTheme.MIN_CONTRAST:.0f} to 1. Change those colors "
-                  "(on the Important Text tab, or the backgrounds), then press Apply again.")
+                             f"{p['ratio']:.1f} to 1, needs {p['minimum']:g}" for p in problems)
+                + "\n\nPriority, PGP signed and StatRep colors have to stand out. Change the text or "
+                  "background colors listed, then press Apply again.")
             return
         if name in AppTheme.BUILT_IN and self._edited(name):
             new = self._ask_name(
