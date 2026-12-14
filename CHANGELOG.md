@@ -187,3 +187,5 @@ Made on the `msgviewer-rename` branch (December 2026).
   your old FLMsgViewer settings there; the old folder is left as a backup. Notes and
   tags stay in the `MyNotesAnnotations` folder next to the program.
 - **User manual** renamed to `docs/MsgViewer-User-Manual.pdf`.
+- **New icon**: an open envelope with a wire-frame eye (`app_icon.svg`, with a
+  256-pixel `app_icon.png` made from it).

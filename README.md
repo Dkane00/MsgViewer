@@ -1,3 +1,5 @@
+<img src="msgviewer/app_icon.png" alt="MsgViewer icon" width="128" align="right">
+
 # MsgViewer
 
 MsgViewer shows the messages you receive with **FLMsg** and **FLAMP** in one
