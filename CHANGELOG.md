@@ -1,8 +1,8 @@
 # Changelog
 
-A summary of what changed in this copy of FLMsgViewer compared with the original
-**FLMsgViewer 3.8.0 by KD9DSS**, plus the signature features from KD9DSS's 3.9.2.
-FLMsgViewer is licensed under the GPL-3.0 (see `LICENSE`); for credits, see `CREDITS.md`.
+A summary of what changed in MsgViewer (formerly FLMsgViewer) compared with the
+original **FLMsgViewer 3.8.0 by KD9DSS**, plus the signature features from KD9DSS's 3.9.2.
+MsgViewer is licensed under the GPL-3.0 (see `LICENSE`); for credits, see `CREDITS.md`.
 For full details of each change, see the git history.
 
 ---
@@ -46,12 +46,12 @@ These were made on the `ui-updates` branch, which also includes all the bug fixe
   - Drag a heading to reorder.
   - Right-click a heading to reset.
 - **Search box** above the list, with a message count.
-- **Colour legend** under the list explains red (priority), blue (PGP signed), the note
+- **Color legend** under the list explains red (priority), blue (PGP signed), the note
   tick and bold (new).
 - **Light, Dark, Auto and Custom themes.**
   - Auto follows your computer's setting.
-  - Custom lets you pick your own main colour and backgrounds.
-  - Colours that carry a meaning (priority red, signed blue, StatRep statuses) never
+  - Custom lets you pick your own main color and backgrounds.
+  - Colors that carry a meaning (priority red, signed blue, StatRep statuses) never
     change.
 
 ### Notes and tags
@@ -113,7 +113,7 @@ this at the request of a user who signs messages with tools other than Kleopatra
   key, you pick which one. The folder and key you used last are remembered.
 - **Kleopatra still works.** If it's installed, the signature window has an **Open in
   Kleopatra** button. If GnuPG can't be found, View Signature uses Kleopatra as before.
-  Kleopatra no longer freezes FLMsgViewer while it is open.
+  Kleopatra no longer freezes the viewer while it is open.
 - **Finds GnuPG** on the PATH, and in the usual Gpg4win (Windows) and GPG Suite /
   Homebrew (macOS) folders.
 - **Licence.** FLMsgViewer is now GPL-3.0, with KD9DSS as the original creator.
@@ -172,3 +172,18 @@ Made on the `all-forms` branch.
 - The old "ICS 213 Form", "ICS 25a Form", "ICS 309 Form", "W2s Form" and "S2s Form"
   types are now "ICS 213", "ICS 205A", "ICS 309", "Hurricane Report" and
   "Severe Weather".
+
+## Renamed to MsgViewer
+
+Made on the `msgviewer-rename` branch (December 2026).
+
+- **New name.** FLMsgViewer is now **MsgViewer**. KD9DSS is still credited as the
+  original creator, in the window title, `CREDITS.md` and the user manual, and the
+  licence (GPL-3.0) is unchanged.
+- **New file names.** The program folder `flmsgviewer3_8_Share` is now `msgviewer`,
+  and `flmsgviewer.py` is now `msgviewer.py`. Start it with `python3 msgviewer.py`.
+- **Settings carry over.** Settings now live in `~/.config/msgviewer` (Linux) or
+  `AppData\Roaming\MsgViewer` (Windows). The first time MsgViewer starts, it copies
+  your old FLMsgViewer settings there; the old folder is left as a backup. Notes and
+  tags stay in the `MyNotesAnnotations` folder next to the program.
+- **User manual** renamed to `docs/MsgViewer-User-Manual.pdf`.

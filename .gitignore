@@ -1,0 +1,16 @@
+# Python caches
+__pycache__/
+*.pyc
+
+# Made while the app runs
+msgviewer/temp_form.html
+msgviewer/MyNotesAnnotations/
+msgviewer/Saved_HTML/
+msgviewer/venv/
+
+# Local install helpers (not part of the shared program)
+msgviewer/install-mint22
+msgviewer/run_msgviewer.sh
+
+# Private tools for building the user manual (kept local)
+docs/manual-source/

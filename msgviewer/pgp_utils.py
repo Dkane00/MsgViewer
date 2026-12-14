@@ -1,5 +1,5 @@
 # pgp_utils.py
-# Built-in PGP signature checking and signing for FLMsgViewer, using GnuPG (gpg)
+# Built-in PGP signature checking and signing for MsgViewer (formerly FLMsgViewer), using GnuPG (gpg)
 # directly so Kleopatra is no longer required.
 #
 # Original idea and first version by KD9DSS (FLMsgViewer 3.9.2), written at the

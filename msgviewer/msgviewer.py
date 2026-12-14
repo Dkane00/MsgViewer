@@ -33,9 +33,33 @@ from pgp_utils import PGPUtils, SignatureViewer
 import re
 import webbrowser
 
+APP_NAME = "MsgViewer"   # formerly FLMsgViewer (original program by KD9DSS)
+
+
+def _settings_dir(name):
+    return Path.home() / (f".config/{name.lower()}" if os.name != 'nt' else f"AppData/Roaming/{name}")
+
+
+def config_dir():
+    """The settings folder (~/.config/msgviewer, or AppData/Roaming/MsgViewer on Windows).
+
+    The app used to be called FLMsgViewer. The first time MsgViewer starts, it copies the
+    old settings folder (~/.config/flmsgviewer or AppData/Roaming/FlmsgViewer) over, so
+    saved folders, theme, window layout and read/unread marks carry on. The old folder is
+    left in place as a backup.
+    """
+    new = _settings_dir(APP_NAME)
+    old = Path.home() / (".config/flmsgviewer" if os.name != 'nt' else "AppData/Roaming/FlmsgViewer")
+    if not new.exists() and old.is_dir():
+        try:
+            shutil.copytree(old, new)
+        except OSError as e:
+            print(f"Couldn't copy old settings from {old}: {e}")
+    return new
+
+
 def settings_file_path():
-    config_dir = Path.home() / (".config/flmsgviewer" if os.name != 'nt' else "AppData/Roaming/FlmsgViewer")
-    return config_dir / "settings.json"
+    return config_dir() / "settings.json"
 
 
 def saved_theme():
@@ -561,7 +585,7 @@ class FileViewerApp(QMainWindow):
     def initUI(self):
         self.setGeometry(100, 100, 1000, 750)  # first-run size; later runs restore the saved size
         # Original author first; this copy's changes credited after (see CREDITS.md)
-        self.setWindowTitle("Flmsg Viewer v3.9.2 by KD9DSS \u2014 updates by W6MZT")
+        self.setWindowTitle("MsgViewer v3.9.2 \u2014 created by KD9DSS, updates by W6MZT")
         try:
             self.setWindowIcon(QIcon('app_icon.png'))
         except Exception as e:
@@ -1506,7 +1530,7 @@ class FileViewerApp(QMainWindow):
         self._setup_folder_watcher()
 
     def load_settings(self):
-        config_dir = Path.home() / (".config/flmsgviewer" if os.name != 'nt' else "AppData/Roaming/FlmsgViewer")
+        config_dir = settings_file_path().parent
         config_dir.mkdir(parents=True, exist_ok=True)
         settings_file = config_dir / "settings.json"
         default_html_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Saved_HTML")
@@ -1530,7 +1554,7 @@ class FileViewerApp(QMainWindow):
         merged = self.load_settings()
         merged.update(settings)
         settings = merged
-        config_dir = Path.home() / (".config/flmsgviewer" if os.name != 'nt' else "AppData/Roaming/FlmsgViewer")
+        config_dir = settings_file_path().parent
         try:
             config_dir.mkdir(parents=True, exist_ok=True)
             settings_file = config_dir / "settings.json"

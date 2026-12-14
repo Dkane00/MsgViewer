@@ -1,5 +1,8 @@
 # Credits
 
+**MsgViewer** was called **FLMsgViewer** until December 2026. It is the same
+program under a new name; **KD9DSS** is its original creator.
+
 ## Original program
 
 **FLMsgViewer 3.8.0 by KD9DSS**: the original program, its design, and the
@@ -9,7 +12,7 @@ and tags.
 
 ## Licence
 
-FLMsgViewer is free software, released under the **GNU General Public License,
+MsgViewer (formerly FLMsgViewer) is free software, released under the **GNU General Public License,
 version 3** (GPL-3.0). The full text is in `LICENSE`.
 
 KD9DSS, the original creator, agreed to this licence by email with W6MZT in
@@ -24,7 +27,7 @@ PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
 ## FLMsg form layouts
 
-The built-in form layouts in `flmsgviewer3_8_Share/flmsg_forms/` are copied from
+The built-in form layouts in `msgviewer/flmsg_forms/` are copied from
 **FLMsg** by David Freese, **W1HKJ**, and others (FLMsg 4.0.24), which is free
 software under the GNU General Public License version 3 or later. They are copied by
 `tools/extract_flmsg_forms.py` and filled in the same way FLMsg fills them.
@@ -57,9 +60,9 @@ Claude Code (Anthropic). Details of each change are in the git history.
   and an unsaved-changes prompt; no flashing buttons.
 - Tags separate from notes: they save as soon as they're ticked, and have a
   show/hide section with a Tags button that brightens when tags are applied.
-- Light, Dark, Auto (follows the computer) and Custom themes; colours that
+- Light, Dark, Auto (follows the computer) and Custom themes; colors that
   carry a meaning (priority red, signed blue, StatRep statuses) stay fixed.
-- Colour legend under the list; round check icon.
+- Color legend under the list; round check icon.
 - Filters window: All/None buttons for form types and tags, a "Show Only"
   section (signed, priority, has note), and a date switch with a drop-down.
 - Automatic list refresh when FLMsg/FLAMP save a new message; new messages

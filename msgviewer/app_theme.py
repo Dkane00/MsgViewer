@@ -7,7 +7,7 @@ class AppTheme:
     """Colours for the whole app.
 
     There are two colour sets, LIGHT (the app's original look) and DARK. At start-up
-    flmsgviewer.py calls AppTheme.apply() once, which picks the set (Auto follows the
+    msgviewer.py calls AppTheme.apply() once, which picks the set (Auto follows the
     operating system), puts it in AppTheme.COLORS and gives Qt a matching palette.
     Every widget reads its colours from AppTheme.COLORS, so changing theme needs a restart.
     """

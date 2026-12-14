@@ -1,6 +1,6 @@
 """Working out what kind of form a message file holds.
 
-file_processor.py (the folder scan) and flmsgviewer.py (the message display) both use
+file_processor.py (the folder scan) and msgviewer.py (the message display) both use
 detect_form_type(), so a file always gets the same form type in the list and in the
 display.
 """

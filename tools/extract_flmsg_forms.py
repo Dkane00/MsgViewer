@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Copy FLMsg's built-in form layouts (HTML and plain-text templates) out of the
-FLMsg source code into flmsgviewer3_8_Share/flmsg_forms/.
+FLMsg source code into msgviewer/flmsg_forms/.
 
 FLMsg is by David Freese, W1HKJ, and is GPL-3.0-or-later, the same licence as
-FLMsgViewer, so its templates can be reused here (with credit).
+MsgViewer, so its templates can be reused here (with credit).
 
 Usage:  python3 tools/extract_flmsg_forms.py /path/to/flmsg-4.0.24.02
 Run it again after a new FLMsg version to pick up changed forms.
@@ -84,7 +84,7 @@ def c_string(source, name):
 
 def main():
     flmsg = Path(sys.argv[1]) / 'src'
-    out_dir = Path(__file__).resolve().parent.parent / 'flmsgviewer3_8_Share' / 'flmsg_forms'
+    out_dir = Path(__file__).resolve().parent.parent / 'msgviewer' / 'flmsg_forms'
     out_dir.mkdir(exist_ok=True)
     version = (Path(sys.argv[1]) / 'configure.ac').read_text(errors='replace')
     m = re.search(r'FLMSG_(?:MAJOR|VERSION).*?\[(\d+)\]', version)
@@ -104,7 +104,7 @@ def main():
         "(`src/*/*_templates.cxx`) by `tools/extract_flmsg_forms.py`.\n\n"
         "FLMsg is Copyright (C) David Freese, W1HKJ, and others, and is free software\n"
         "under the GNU General Public License version 3 or later, the same licence\n"
-        "as FLMsgViewer. Each `:tag:` in a template is replaced with that field's\n"
+        "as MsgViewer. Each `:tag:` in a template is replaced with that field's\n"
         "value from the message file, the same way FLMsg makes its own HTML view.\n",
         encoding='utf-8')
 
