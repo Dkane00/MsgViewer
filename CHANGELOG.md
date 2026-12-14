@@ -194,6 +194,15 @@ Made on the `all-forms` branch.
     text), **Message** (viewed message background and text) and **Important Text**
     (priority, PGP signed, StatRep Green / Yellow / Red). Items with both colors show
     Background then Text on one line; every color has a Default button.
+  - Ten more built-in themes: five light (Ocean, Desert Sand, Mint, Lavender, High
+    Contrast Light) and five dark (Midnight Blue, Charcoal Amber, Forest Night, Night Red
+    for night use, High Contrast Dark). Every color pair in them has a contrast of at
+    least 4.5 to 1.
+  - **Readability check for important text**: a priority, PGP signed or StatRep color
+    that would be hard to read (contrast under 3 to 1) on the table, panel or viewed
+    message background can't be picked, and the window explains why. If a background
+    change makes important text hard to read, a warning shows under the colors and Apply
+    waits until it's fixed.
   - Built-in themes can be edited as a draft; on Apply, the changes are saved as a new
     theme with a name you choose, and the built-in theme stays as it was.
   - Apply offers a restart when the look changes.

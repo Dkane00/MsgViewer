@@ -341,6 +341,11 @@ class ThemeManagerDialog(QDialog):
         self.color_hint.setWordWrap(True)
         self.color_hint.setStyleSheet(f"color: {AppTheme.COLORS['muted']}; font-size: 10pt; border: none;")
         colors_layout.addWidget(self.color_hint)
+        self.problem_label = QLabel()
+        self.problem_label.setWordWrap(True)
+        self.problem_label.setStyleSheet(f"color: {AppTheme.COLORS['error']}; font-weight: bold; border: none;")
+        self.problem_label.hide()
+        colors_layout.addWidget(self.problem_label)
         colors.setLayout(colors_layout)
         right.addWidget(colors)
         main.addLayout(right, 1)
@@ -415,7 +420,7 @@ class ThemeManagerDialog(QDialog):
         draft = self.drafts.get(name)
         if not draft:
             return False
-        return draft != dict(AppTheme.CUSTOM_DEFAULT, base=AppTheme.colors_for(name)[1])
+        return draft != AppTheme.settings_for(name)
 
     def _editable(self, name=None):
         """The color settings being edited: a user theme, or a built-in theme's draft
@@ -424,7 +429,7 @@ class ThemeManagerDialog(QDialog):
         if name in self.themes:
             return self.themes[name]
         if name not in self.drafts:
-            self.drafts[name] = dict(AppTheme.CUSTOM_DEFAULT, base=AppTheme.colors_for(name)[1])
+            self.drafts[name] = AppTheme.settings_for(name)
         return self.drafts[name]
 
     def _after_edit(self):
@@ -432,6 +437,16 @@ class ThemeManagerDialog(QDialog):
         if item:
             item.setText(self._item_text(self.selected()))
         self._refresh()
+
+    def _settings(self, name=None):
+        """The settings of a theme as shown now: a user theme, an edited built-in's draft,
+        or the built-in theme itself."""
+        name = name or self.selected()
+        if name in self.themes:
+            return self.themes[name]
+        if self._edited(name):
+            return self.drafts[name]
+        return AppTheme.settings_for(name)
 
     def selected(self):
         item = self.list.currentItem()
@@ -471,7 +486,8 @@ class ThemeManagerDialog(QDialog):
         """Show the selected theme's colors on the swatches and in the preview."""
         name = self.selected()
         c, light_dark = self._colors(name)
-        custom = self.themes.get(name) or (self.drafts.get(name) if self._edited(name) else None) or {}
+        custom = self.themes.get(name) or (self.drafts.get(name) if self._edited(name) else None) \
+            or AppTheme.PRESETS.get(name) or {}
         for key, _, color_key in self.ROWS:
             color = c[color_key]
             chosen = bool(custom.get(key))
@@ -481,7 +497,7 @@ class ThemeManagerDialog(QDialog):
                 f" border: 1px solid #888888; border-radius: 3px; padding: 4px 6px; min-width: 125px;"
                 f" font-weight: {'bold' if chosen else 'normal'}; }}")
         if not self._is_user(name) and not self._edited(name):
-            base = light_dark if name == 'Auto' else name
+            base = light_dark if name == 'Auto' else AppTheme.settings_for(name)['base']
             self.base_combo.blockSignals(True)
             self.base_combo.setCurrentText(base)
             self.base_combo.blockSignals(False)
@@ -490,6 +506,11 @@ class ThemeManagerDialog(QDialog):
             extra += " \u2014 edited, will be saved as a new theme"
         self.preview_title.setText(f"<b>Preview: {name}</b>{extra}")
         self.preview.show_colors(c)
+        problems = AppTheme.readability_problems(self._settings(name))
+        self.problem_label.setVisible(bool(problems))
+        self.problem_label.setText("\u26a0 Hard to read: " + "; ".join(
+            f"{p['label']} on {p['bg_label']} ({p['ratio']:.1f} to 1)" for p in problems)
+            + ". Change these before pressing Apply." if problems else "")
 
     def _base_changed(self, base):
         self._editable()['base'] = base
@@ -503,8 +524,29 @@ class ThemeManagerDialog(QDialog):
             self._set(key, color.name().upper())
 
     def _set(self, key, value):
+        important = {setting for setting, *_ in AppTheme.IMPORTANT}
+        if key in important and value:
+            trial = dict(self._settings(), **{key: value})
+            problems = AppTheme.readability_problems(trial, only=key)
+            if problems:
+                self._too_hard_to_read(value, problems)
+                return
         self._editable()[key] = value
         self._after_edit()
+
+    def _too_hard_to_read(self, value, problems):
+        """Explain why an important-text color was not used."""
+        lines = []
+        for p in problems:
+            way = "darker" if AppTheme.luminance(p['bg_color']) > 0.18 else "lighter"
+            lines.append(f"\u2022 on {p['bg_label']} ({p['bg_color']}): contrast {p['ratio']:.1f} to 1 "
+                         f"\u2014 try a {way} color")
+        QMessageBox.warning(
+            self, "Color Too Hard to Read",
+            f"{value} can't be used for {problems[0]['label']} text: it would be hard to read\n\n"
+            + "\n".join(lines)
+            + f"\n\nImportant text needs a contrast of at least {AppTheme.MIN_CONTRAST:.0f} to 1 "
+              "with every background it is shown on.")
 
     # ------------------------------------------------------------------ list buttons
     def _ask_name(self, title, label, start=""):
@@ -547,8 +589,8 @@ class ThemeManagerDialog(QDialog):
             self.themes[name] = dict(self.themes[source])
         elif self._edited(source):  # an edited built-in: copy the edits
             self.themes[name] = dict(self.drafts.pop(source))
-        else:  # a built-in: start from its Light/Dark colors
-            self.themes[name] = dict(AppTheme.CUSTOM_DEFAULT, base=AppTheme.colors_for(source)[1])
+        else:  # a built-in: start from its colors
+            self.themes[name] = AppTheme.settings_for(source)
         self._fill_list(select=name)
 
     def _rename(self):
@@ -626,6 +668,16 @@ class ThemeManagerDialog(QDialog):
         """An edited built-in theme is saved as a new theme: ask for its name first.
         Cancelling the name keeps the Theme Manager open."""
         name = self.selected()
+        problems = AppTheme.readability_problems(self._settings(name))
+        if problems:
+            QMessageBox.warning(
+                self, "Hard to Read",
+                f"Some important text in {name} would be hard to read:\n\n"
+                + "\n".join(f"\u2022 {p['label']} ({p['color']}) on {p['bg_label']} ({p['bg_color']}): "
+                             f"{p['ratio']:.1f} to 1" for p in problems)
+                + f"\n\nImportant text needs at least {AppTheme.MIN_CONTRAST:.0f} to 1. Change those colors "
+                  "(on the Important Text tab, or the backgrounds), then press Apply again.")
+            return
         if name in AppTheme.BUILT_IN and self._edited(name):
             new = self._ask_name(
                 "Save as a New Theme",

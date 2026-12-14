@@ -118,7 +118,6 @@ class AppTheme:
 
     COLORS = complete(dict(LIGHT))
     THEMES = ['Auto', 'Light', 'Dark', 'Custom']   # what apply() accepts ('Custom' = a user theme)
-    BUILT_IN = ['Auto', 'Light', 'Dark']           # shown in the Theme Manager, can't be changed
 
     # Custom theme: what the user may change. Empty string = use the base theme's color.
     # Colors that carry a meaning (priority red, signed blue, StatRep statuses, errors,
@@ -149,6 +148,211 @@ class AppTheme:
         'priority': 'priority', 'signed': 'signed', 'status_green': 'status_green',
         'status_yellow': 'status_orange', 'status_red': 'status_red',
     }
+    # Ready-made themes, built from the same settings a user theme has. Every pair of
+    # colors in them was checked for contrast (at least 4.5 to 1).
+    PRESETS = {
+        'Ocean': {'base': 'Light',
+            'accent': '#1565C0',
+            'background': '#E8F1FA',
+            'panel': '#F5F9FD',
+            'textbox': '#FFFFFF',
+            'text': '#0D1B2A',
+            'table_bg': '#FFFFFF',
+            'table_text': '#0D1B2A',
+            'header_bg': '#D0E3F5',
+            'header_text': '#0D2E52',
+            'message_bg': '#FFFFFF',
+            'message_text': '#0D1B2A',
+            'priority': '#C62828',
+            'signed': '#0050B3',
+            'status_green': '#2E7D32',
+            'status_yellow': '#8A6500',
+            'status_red': '#C62828',
+        },
+        'Desert Sand': {'base': 'Light',
+            'accent': '#8D5524',
+            'background': '#F4ECDD',
+            'panel': '#FAF5EC',
+            'textbox': '#FFFDF8',
+            'text': '#3B2A1A',
+            'table_bg': '#FFFDF8',
+            'table_text': '#3B2A1A',
+            'header_bg': '#E6D5B8',
+            'header_text': '#3B2A1A',
+            'message_bg': '#FFFDF8',
+            'message_text': '#2B1D10',
+            'priority': '#B71C1C',
+            'signed': '#1A4FA0',
+            'status_green': '#2E7D32',
+            'status_yellow': '#8A6500',
+            'status_red': '#B71C1C',
+        },
+        'Mint': {'base': 'Light',
+            'accent': '#00796B',
+            'background': '#E6F4F1',
+            'panel': '#F4FBF9',
+            'textbox': '#FFFFFF',
+            'text': '#12322D',
+            'table_bg': '#FFFFFF',
+            'table_text': '#12322D',
+            'header_bg': '#C8E8E1',
+            'header_text': '#0B3B34',
+            'message_bg': '#FBFFFE',
+            'message_text': '#12322D',
+            'priority': '#C62828',
+            'signed': '#1E4FB5',
+            'status_green': '#2E7D32',
+            'status_yellow': '#8A6A00',
+            'status_red': '#C62828',
+        },
+        'Lavender': {'base': 'Light',
+            'accent': '#6A4C93',
+            'background': '#F1EDF7',
+            'panel': '#F9F7FC',
+            'textbox': '#FFFFFF',
+            'text': '#2A2140',
+            'table_bg': '#FFFFFF',
+            'table_text': '#2A2140',
+            'header_bg': '#E0D7EE',
+            'header_text': '#2A2140',
+            'message_bg': '#FFFFFF',
+            'message_text': '#2A2140',
+            'priority': '#C62828',
+            'signed': '#1F4FB0',
+            'status_green': '#2E7D32',
+            'status_yellow': '#8A6500',
+            'status_red': '#C62828',
+        },
+        'High Contrast Light': {'base': 'Light',
+            'accent': '#1A1A1A',
+            'background': '#FFFFFF',
+            'panel': '#FFFFFF',
+            'textbox': '#FFFFFF',
+            'text': '#000000',
+            'table_bg': '#FFFFFF',
+            'table_text': '#000000',
+            'header_bg': '#000000',
+            'header_text': '#FFFFFF',
+            'message_bg': '#FFFFFF',
+            'message_text': '#000000',
+            'priority': '#B00000',
+            'signed': '#0000CC',
+            'status_green': '#006400',
+            'status_yellow': '#7A5C00',
+            'status_red': '#B00000',
+        },
+        'Midnight Blue': {'base': 'Dark',
+            'accent': '#2D66C0',
+            'background': '#0F1724',
+            'panel': '#16213A',
+            'textbox': '#0B1220',
+            'text': '#DCE6F2',
+            'table_bg': '#111B2E',
+            'table_text': '#DCE6F2',
+            'header_bg': '#1F3A66',
+            'header_text': '#FFFFFF',
+            'message_bg': '#0B1220',
+            'message_text': '#DCE6F2',
+            'priority': '#FF6B6B',
+            'signed': '#7FC4FF',
+            'status_green': '#5BD67A',
+            'status_yellow': '#FFD54F',
+            'status_red': '#FF6B6B',
+        },
+        'Charcoal Amber': {'base': 'Dark',
+            'accent': '#A35F00',
+            'background': '#1C1C1C',
+            'panel': '#262626',
+            'textbox': '#141414',
+            'text': '#F0E6D2',
+            'table_bg': '#202020',
+            'table_text': '#F0E6D2',
+            'header_bg': '#3A2E1A',
+            'header_text': '#FFC870',
+            'message_bg': '#141414',
+            'message_text': '#F0E6D2',
+            'priority': '#FF7070',
+            'signed': '#7DB8FF',
+            'status_green': '#66D17A',
+            'status_yellow': '#FFD24D',
+            'status_red': '#FF7070',
+        },
+        'Forest Night': {'base': 'Dark',
+            'accent': '#2E7D4F',
+            'background': '#121A14',
+            'panel': '#1A251D',
+            'textbox': '#0E140F',
+            'text': '#D8E8DA',
+            'table_bg': '#16201A',
+            'table_text': '#D8E8DA',
+            'header_bg': '#24402E',
+            'header_text': '#E8F5EA',
+            'message_bg': '#0E140F',
+            'message_text': '#D8E8DA',
+            'priority': '#FF7A7A',
+            'signed': '#80BFFF',
+            'status_green': '#6EE08A',
+            'status_yellow': '#FFD95A',
+            'status_red': '#FF7A7A',
+        },
+        'Night Red': {'base': 'Dark',
+            'accent': '#8B1A1A',
+            'background': '#0A0000',
+            'panel': '#140303',
+            'textbox': '#070000',
+            'text': '#E05A5A',
+            'table_bg': '#0E0101',
+            'table_text': '#E05A5A',
+            'header_bg': '#3A0A0A',
+            'header_text': '#FF8080',
+            'message_bg': '#070000',
+            'message_text': '#E05A5A',
+            'priority': '#FFB000',
+            'signed': '#F0A0FF',
+            'status_green': '#4CAF50',
+            'status_yellow': '#E0B000',
+            'status_red': '#FF5A5A',
+        },
+        'High Contrast Dark': {'base': 'Dark',
+            'accent': '#FFD400',
+            'background': '#000000',
+            'panel': '#000000',
+            'textbox': '#000000',
+            'text': '#FFFFFF',
+            'table_bg': '#000000',
+            'table_text': '#FFFFFF',
+            'header_bg': '#FFFFFF',
+            'header_text': '#000000',
+            'message_bg': '#000000',
+            'message_text': '#FFFFFF',
+            'priority': '#FF5050',
+            'signed': '#66CCFF',
+            'status_green': '#00FF66',
+            'status_yellow': '#FFE600',
+            'status_red': '#FF5050',
+        },
+    }
+    LIGHT_PRESETS = ['Ocean', 'Desert Sand', 'Mint', 'Lavender', 'High Contrast Light']
+    DARK_PRESETS = ['Midnight Blue', 'Charcoal Amber', 'Forest Night', 'Night Red', 'High Contrast Dark']
+    # shown in the Theme Manager, can't be changed (only copied, or edited into a new theme)
+    BUILT_IN = ['Auto', 'Light'] + LIGHT_PRESETS + ['Dark'] + DARK_PRESETS
+
+    # Readability of the important text. Each important color is checked against the
+    # backgrounds it is drawn on. MIN_CONTRAST is the WCAG minimum for bold/large text.
+    MIN_CONTRAST = 3.0
+    IMPORTANT = [   # (setting, color key, label, [backgrounds it is drawn on])
+        ('priority', 'priority', "Priority / critical", ['table', 'panel', 'message']),
+        ('signed', 'signed', "PGP signed", ['table', 'panel']),
+        ('status_green', 'status_green', "StatRep Green", ['message']),
+        ('status_yellow', 'status_orange', "StatRep Yellow", ['message']),
+        ('status_red', 'status_red', "StatRep Red", ['message']),
+    ]
+    BACKGROUNDS = {   # name: (color key, label, the settings that set it)
+        'table': ('table_bg', "the table background", ('table_bg', 'panel')),
+        'panel': ('container_bg', "the panel background (color legend)", ('panel',)),
+        'message': ('view_bg', "the viewed message background", ('message_bg', 'textbox')),
+    }
+
     current = 'Light'   # the theme actually in use ('Light' or 'Dark')
 
     # ------------------------------------------------------------------ choosing
@@ -290,6 +494,42 @@ class AppTheme:
 
     # ------------------------------------------------------------------ named themes
     @staticmethod
+    def settings_for(name):
+        """The theme settings (as a user theme stores them) for a built-in theme."""
+        if name in AppTheme.PRESETS:
+            return dict(AppTheme.CUSTOM_DEFAULT, **AppTheme.PRESETS[name])
+        return dict(AppTheme.CUSTOM_DEFAULT, base=AppTheme.colors_for(name)[1])
+
+    @staticmethod
+    def contrast(a, b):
+        """WCAG contrast ratio of two colors, from 1 (same) to 21 (black on white)."""
+        la, lb = AppTheme.luminance(a), AppTheme.luminance(b)
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+    @staticmethod
+    def readability_problems(settings, only=None):
+        """Important text that would be hard to read in a theme (settings as a user theme
+        stores them). A pair is only judged when the theme sets the important color or the
+        background itself, so the original Light/Dark colors are left as they are.
+        only: judge just this important setting (all its backgrounds, set or not).
+        Returns a list of dicts: setting, label, color, background, bg_label, bg_color, ratio."""
+        settings = dict(AppTheme.CUSTOM_DEFAULT, **(settings or {}))
+        c = AppTheme.custom_colors(settings)
+        problems = []
+        for setting, key, label, backgrounds in AppTheme.IMPORTANT:
+            if only and setting != only:
+                continue
+            for bg in backgrounds:
+                bg_key, bg_label, bg_settings = AppTheme.BACKGROUNDS[bg]
+                if not (only or settings.get(setting) or any(settings.get(s) for s in bg_settings)):
+                    continue
+                ratio = AppTheme.contrast(c[key], c[bg_key])
+                if ratio < AppTheme.MIN_CONTRAST:
+                    problems.append(dict(setting=setting, label=label, color=c[key], background=bg,
+                                         bg_label=bg_label, bg_color=c[bg_key], ratio=ratio))
+        return problems
+
+    @staticmethod
     def resolve(settings):
         """Turn the saved settings into what apply() needs: ('Auto'|'Light'|'Dark', None) for a
         built-in theme, or ('Custom', colors) for one of the user's own themes. Settings from
@@ -300,12 +540,16 @@ class AppTheme:
             return 'Custom', user_themes[name]
         if name == 'Custom':
             return 'Custom', settings.get('custom_theme', {})
+        if name in AppTheme.PRESETS:
+            return 'Custom', AppTheme.PRESETS[name]
         return (name if name in AppTheme.BUILT_IN else 'Auto'), None
 
     @staticmethod
     def colors_for(theme, custom=None, app=None):
         """The full color set for a theme, without changing the one in use. Returns
         (colors, 'Light' or 'Dark')."""
+        if theme in AppTheme.PRESETS:
+            theme, custom = 'Custom', AppTheme.PRESETS[theme]
         if theme == 'Custom':
             dark = dict(AppTheme.CUSTOM_DEFAULT, **(custom or {}))['base'] == 'Dark'
             return AppTheme.custom_colors(custom), ('Dark' if dark else 'Light')
