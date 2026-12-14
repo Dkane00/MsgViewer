@@ -40,6 +40,25 @@ python3 msgviewer.py
 Windows: install Python, run `pip install PyQt5`, then in the `msgviewer`
 folder run `python msgviewer.py`. Gpg4win provides GnuPG.
 
+## Upgrading from FLMsgViewer
+
+MsgViewer is the same program under a new name, so your old setup carries over.
+The first time MsgViewer starts, it:
+
+- copies your **settings** (message folders, theme, window layout, which messages
+  you have opened) from the old FLMsgViewer settings folder;
+- copies your **notes and tags** from the old program folder (`flmsgviewer3_8_Share`
+  or similar) into the new `msgviewer` folder;
+- moves the **Save to HTML** folder to `msgviewer/Saved_HTML` if it was the old
+  program folder's `Saved_HTML`, and copies any pages saved there.
+
+The status bar says what was copied. Nothing in the old folders is changed or
+deleted, so they stay as a backup; delete them yourself once you're happy.
+
+Not carried over: **desktop and menu shortcuts**. They still point at the old
+folder and the old file name (`flmsgviewer.py`), so make new ones that run
+`msgviewer.py` in the `msgviewer` folder.
+
 ## User manual
 
 See [docs/MsgViewer-User-Manual.pdf](docs/MsgViewer-User-Manual.pdf).

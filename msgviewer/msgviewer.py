@@ -62,6 +62,101 @@ def settings_file_path():
     return config_dir() / "settings.json"
 
 
+def _is_old_program_dir(folder):
+    """True for an old FLMsgViewer program folder (flmsgviewer3_8_Share, flmsgviewer3_9_2, ...)."""
+    return Path(folder).name.lower().startswith("flmsgviewer")
+
+
+def _notes_are_empty(notes_dir):
+    """True if a notes folder has no notes yet (missing, or only an empty tags.json)."""
+    notes_dir = Path(notes_dir)
+    if not notes_dir.is_dir():
+        return True
+    if any(notes_dir.rglob("*_note.txt")):
+        return False
+    tags = notes_dir / "tags.json"
+    try:
+        return not tags.exists() or not json.loads(tags.read_text(encoding='utf-8') or "[]")
+    except (OSError, ValueError):
+        return False   # unreadable tags file: leave the folder alone
+
+
+def upgrade_from_flmsgviewer(program_dir):
+    """Carry an FLMsgViewer user's notes, tags and saved HTML over to MsgViewer.
+
+    MsgViewer was called FLMsgViewer, and its program folder was flmsgviewer3_8_Share.
+    The settings folder is copied by config_dir(); this handles what lives in the old
+    program folder:
+    - notes and tags (MyNotesAnnotations) are copied into this program folder, if it
+      has none yet;
+    - if the "Save to HTML" folder is the old program folder's Saved_HTML, it is moved to
+      this program folder's Saved_HTML, and any pages saved there are copied across.
+    The old folder is never changed, so it stays as a backup. The old program folder is
+    found from the saved HTML folder in the settings (it sits inside it), or as an old
+    folder next to this one. Returns a list of short messages for the status bar.
+    """
+    program_dir = Path(program_dir).resolve()
+    done = []
+    settings_file = settings_file_path()
+    try:
+        settings = json.loads(settings_file.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        settings = {}
+
+    # Where the old program folder may be, most likely first
+    candidates = []
+    html_dir = settings.get('html_save_directory')
+    if html_dir and Path(html_dir).name == "Saved_HTML" and _is_old_program_dir(Path(html_dir).parent):
+        candidates.append(Path(html_dir).parent)
+    try:
+        siblings = [d for d in program_dir.parent.iterdir()
+                    if d.is_dir() and _is_old_program_dir(d) and (d / "MyNotesAnnotations").is_dir()]
+        siblings.sort(key=lambda d: (d / "MyNotesAnnotations").stat().st_mtime, reverse=True)
+        candidates += siblings
+    except OSError:
+        pass
+    candidates = [d.resolve() for d in candidates if d.resolve() != program_dir]
+
+    # Notes and tags
+    new_notes = program_dir / "MyNotesAnnotations"
+    if _notes_are_empty(new_notes):
+        for old_dir in candidates:
+            old_notes = old_dir / "MyNotesAnnotations"
+            if old_notes.is_dir() and not _notes_are_empty(old_notes):
+                try:
+                    shutil.copytree(old_notes, new_notes, dirs_exist_ok=True)
+                    done.append("Copied your notes and tags from FLMsgViewer.")
+                    print(f"Copied notes and tags from {old_notes} to {new_notes}")
+                except OSError as e:
+                    print(f"Couldn't copy notes from {old_notes}: {e}")
+                break
+
+    # "Save to HTML" folder still inside the old program folder
+    if html_dir and Path(html_dir).name == "Saved_HTML" and _is_old_program_dir(Path(html_dir).parent) \
+            and Path(html_dir).parent.resolve() != program_dir:
+        old_html = Path(html_dir)
+        new_html = program_dir / "Saved_HTML"
+        try:
+            new_html.mkdir(parents=True, exist_ok=True)
+            copied = 0
+            if old_html.is_dir():
+                for f in old_html.rglob("*"):
+                    target = new_html / f.relative_to(old_html)
+                    if f.is_dir():
+                        target.mkdir(parents=True, exist_ok=True)
+                    elif not target.exists():
+                        shutil.copy2(f, target)
+                        copied += 1
+            settings['html_save_directory'] = str(new_html)
+            settings_file.write_text(json.dumps(settings, indent=4), encoding='utf-8')
+            print(f"Save to HTML folder moved from {old_html} to {new_html} ({copied} files copied)")
+            if copied:
+                done.append("Copied your saved HTML pages from FLMsgViewer.")
+        except OSError as e:
+            print(f"Couldn't move the Save to HTML folder: {e}")
+    return done
+
+
 def saved_theme():
     """The Theme choice from settings.json ('Auto' if none saved yet)."""
     try:
@@ -448,6 +543,8 @@ class FileViewerApp(QMainWindow):
         self.sig_flash_timer.setInterval(500)
         self.sig_flash_timer.timeout.connect(self._flash_sig_button)
         script_dir = os.path.dirname(os.path.abspath(__file__))
+        # Upgrading from FLMsgViewer: bring the old notes, tags and saved HTML across
+        self.upgrade_messages = upgrade_from_flmsgviewer(script_dir)
         self.notes_dir = os.path.join(script_dir, "MyNotesAnnotations")
         os.makedirs(self.notes_dir, exist_ok=True)
         self.tag_manager = TagManager(self.notes_dir)
@@ -489,6 +586,8 @@ class FileViewerApp(QMainWindow):
                 self._show_error_dialog("Error", f"Unable to load settings: {self.settings_load_error}")
             if not self.gpg_path and not self.has_kleopatra:
                 self.set_status("GnuPG not found: signature checking and signing are off", 'warning')
+        if self.upgrade_messages:
+            self.set_status(" ".join(self.upgrade_messages), 'new')
 
     # How long each kind of status message stays (milliseconds; 0 = until the next message)
     STATUS_TIMEOUTS = {'info': 5000, 'new': 15000, 'warning': 30000, 'error': 0}

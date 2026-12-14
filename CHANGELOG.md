@@ -186,6 +186,12 @@ Made on the `msgviewer-rename` branch (December 2026).
   `AppData\Roaming\MsgViewer` (Windows). The first time MsgViewer starts, it copies
   your old FLMsgViewer settings there; the old folder is left as a backup. Notes and
   tags stay in the `MyNotesAnnotations` folder next to the program.
+- **Notes, tags and saved HTML carry over.** On first start MsgViewer copies the notes and
+  tags (`MyNotesAnnotations`) from the old FLMsgViewer program folder, and moves the Save
+  to HTML folder (copying any saved pages) if it was the old folder's `Saved_HTML`. The
+  old folder is found from the saved settings, or next to the new one; it is left
+  unchanged as a backup. The status bar says what was copied. Old desktop/menu shortcuts
+  still need replacing (see the README).
 - **User manual** renamed to `docs/MsgViewer-User-Manual.pdf`.
 - **New icon**: an open envelope with a wire-frame eye (`app_icon.svg`, with a
   256-pixel `app_icon.png` made from it).
