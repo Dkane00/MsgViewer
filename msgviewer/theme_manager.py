@@ -190,10 +190,13 @@ class ThemePreview(QFrame):
                                   f" border: 1px solid {c['row_line']}; padding: 3px; }}")
         self.tree.setPalette(AppTheme.palette(c))
         self.tree.setStyleSheet(f"QTreeWidget {{ background-color: {c['table_bg']}; color: {c['table_fg']};"
-                                f" border: 1px solid {c['border']}; }}"
-                                f" QHeaderView::section {{ background-color: {c['header_bg']}; color: {c['header_fg']};"
-                                f" border: none; border-right: 1px solid {c['row_line']};"
-                                f" border-bottom: 1px solid {c['row_line']}; padding: 2px 4px; }}")
+                                f" border: 1px solid {c['border']}; }}")
+        # Set on the header itself: through the table's style sheet, it stayed plain gray
+        # when the window opened
+        self.tree.header().setStyleSheet(
+            f"QHeaderView::section {{ background-color: {c['header_bg']}; color: {c['header_fg']};"
+            f" border: none; border-right: 1px solid {c['row_line']};"
+            f" border-bottom: 1px solid {c['row_line']}; padding: 2px 4px; }}")
         for item, kind in self.rows:
             for col in range(3):
                 item.setForeground(col, QColor(c['table_fg' if kind == 'fg' else kind]))
