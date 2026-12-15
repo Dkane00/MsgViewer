@@ -34,7 +34,8 @@ from pgp_utils import PGPUtils, SignatureViewer
 import re
 import webbrowser
 
-APP_NAME = "MsgViewer"   # formerly FLMsgViewer (original program by KD9DSS)
+APP_VERSION = "4.0.0"
+APP_NAME = "MsgViewer"   # formerly FLMsgViewer (original program by Rich Whittington (KD9DSS))
 
 
 def _settings_dir(name):
@@ -616,7 +617,7 @@ class FileViewerApp(QMainWindow):
     def initUI(self):
         self.setGeometry(100, 100, 1000, 750)  # first-run size; later runs restore the saved size
         # Original author first; this copy's changes credited after (see CREDITS.md)
-        self.setWindowTitle("MsgViewer v3.9.2 \u2014 created by KD9DSS, updates by W6MZT")
+        self.setWindowTitle(f"{APP_NAME} v{APP_VERSION} \u2014 created by KD9DSS, updates by W6MZT")
         try:
             self.setWindowIcon(QIcon('app_icon.png'))
         except Exception as e:

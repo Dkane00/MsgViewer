@@ -1,7 +1,9 @@
 # Changelog
 
+**Current version: 4.0.0**
+
 A summary of what changed in MsgViewer (formerly FLMsgViewer) compared with the
-original **FLMsgViewer 3.8.0 by KD9DSS**, plus the signature features from KD9DSS's 3.9.2.
+original **FLMsgViewer 3.8.0 by Rich Whittington (KD9DSS)**, plus the signature features from KD9DSS's 3.9.2.
 MsgViewer is licensed under the GPL-3.0 (see `LICENSE`); for credits, see `CREDITS.md`.
 For full details of each change, see the git history.
 
@@ -126,7 +128,7 @@ this at the request of a user who signs messages with tools other than Kleopatra
   Kleopatra no longer freezes the viewer while it is open.
 - **Finds GnuPG** on the PATH, and in the usual Gpg4win (Windows) and GPG Suite /
   Homebrew (macOS) folders.
-- **Licence.** FLMsgViewer is now GPL-3.0, with KD9DSS as the original creator.
+- **Licence.** FLMsgViewer is now GPL-3.0, with Rich Whittington (KD9DSS) as the original creator.
 
 ## All of FLMsg's built-in forms
 

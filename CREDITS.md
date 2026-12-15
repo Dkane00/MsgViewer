@@ -1,12 +1,12 @@
 # Credits
 
 **MsgViewer** was called **FLMsgViewer** until December 2026. It is the same
-program under a new name; **KD9DSS** is its original creator.
+program under a new name; **Rich Whittington (KD9DSS)** is its original creator.
 
 ## Original program
 
-**FLMsgViewer 3.8.0 by KD9DSS**: the original program, its design, and the
-README (`FLMsgViewer-README.pdf`). FLMsgViewer shows messages received with
+**FLMsgViewer 3.8.0 by Rich Whittington (KD9DSS)**: the original program, its
+design, and the README (`FLMsgViewer-README.pdf`). FLMsgViewer shows messages received with
 FLMsg and FLAMP, highlights ones that need attention, and lets you add notes
 and tags.
 
@@ -15,10 +15,10 @@ and tags.
 MsgViewer (formerly FLMsgViewer) is free software, released under the **GNU General Public License,
 version 3** (GPL-3.0). The full text is in `LICENSE`.
 
-KD9DSS, the original creator, agreed to this licence by email with W6MZT in
-December 2026, with KD9DSS named as the original creator.
+Rich Whittington (KD9DSS), the original creator, agreed to this licence by email
+with W6MZT in December 2026, with KD9DSS named as the original creator.
 
-Copyright (C) 2025-2026 KD9DSS (original program)
+Copyright (C) 2025-2026 Rich Whittington (KD9DSS) (original program)
 Copyright (C) 2026 W6MZT (changes listed below)
 
 This program is distributed in the hope that it will be useful, but WITHOUT ANY
@@ -85,6 +85,6 @@ Claude Code (Anthropic). Details of each change are in the git history.
   before 3.12, follows the app theme, shows the real key algorithm, finds
   GnuPG on Windows and macOS, and keeps Kleopatra as an option.
 
-New files added for these changes: `form_types.py`, `seen_messages.py`,
+New files added for these changes: `form_types.py`, `seen_messages.py`, `signature_results.py`,
 `theme_manager.py`, `pgp_utils.py` (from KD9DSS), `flmsg_forms.py` and
 `flmsg_forms/` (layouts from FLMsg), `tools/extract_flmsg_forms.py`.

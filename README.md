@@ -11,7 +11,7 @@ MsgViewer was called **FLMsgViewer** until December 2026.
 
 ## Credits
 
-- **Original program: FLMsgViewer by KD9DSS**, who created it and wrote the
+- **Original program: FLMsgViewer by Rich Whittington (KD9DSS)**, who created it and wrote the
   first version of the built-in PGP signature checking.
 - User-interface updates, bug fixes and all of FLMsg's built-in forms by **W6MZT**.
 - The built-in form layouts come from **FLMsg** by David Freese, **W1HKJ**, and others.
@@ -22,7 +22,7 @@ Full credits are in [CREDITS.md](CREDITS.md), and what changed is in
 ## Licence
 
 MsgViewer is free software under the **GNU General Public License, version 3**
-(GPL-3.0), with KD9DSS as the original creator. See [LICENSE](LICENSE).
+(GPL-3.0), with Rich Whittington (KD9DSS) as the original creator. See [LICENSE](LICENSE).
 
 ## Running it
 
