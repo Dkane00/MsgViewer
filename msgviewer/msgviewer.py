@@ -26,6 +26,7 @@ from parser import Parser
 from tag_manager import TagManager
 from theme_manager import ThemeManagerDialog
 from seen_messages import SeenMessages
+from signature_results import SignatureResults
 from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type,
                         flmsg_key, is_priority, MESSAGE_EXTENSIONS)
 import flmsg_forms
@@ -501,6 +502,8 @@ class FileViewerApp(QMainWindow):
         self._listed_paths = set()
         # Messages not opened yet are shown in bold ("new") until clicked
         self.seen = SeenMessages(settings_file_path().parent / "seen_messages.json")
+        # Signature check results, for the colors of signed messages in the list
+        self.sig_results = SignatureResults(settings_file_path().parent / "signature_results.json")
         self.initUI()
         self.kleopatra_path = self._find_kleopatra()
         self.has_kleopatra = bool(self.kleopatra_path)
@@ -743,7 +746,7 @@ class FileViewerApp(QMainWindow):
         self.file_treeview.setUniformRowHeights(True)  # every row as tall as the first one
         self.file_treeview.setItemDelegate(OneLineRowDelegate(self.file_treeview))
         # Icons no taller than the text, so a row with an icon isn't taller than the rest
-        self.file_treeview.setIconSize(QSize(14, 14))  # same size as the legend's icons
+        self.file_treeview.setIconSize(QSize(32, 14))  # 14 x 14, or wider for "!" with a checkmark
         self.file_treeview.setAllColumnsShowFocus(True)
         self.file_treeview.setSortingEnabled(True)      # click a column heading to sort
         self.file_treeview.sortByColumn(self.COL_RECEIVED, Qt.DescendingOrder)
@@ -778,10 +781,18 @@ class FileViewerApp(QMainWindow):
         self.legend_label = QLabel(
             f"<span style='color:{c['priority']}; font-weight:bold;'>{icon('warning.png')} Priority / critical</span>"
             f"&nbsp;&nbsp;&nbsp;<span style='color:{c['signed']}; font-weight:bold;'>PGP signed</span>"
+            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['sig_good']}; font-weight:bold;'>Good</span>"
+            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['sig_bad']}; font-weight:bold;'>\u2716 Bad</span>"
+            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['sig_unsure']}; font-weight:bold;'>Unconfirmed</span>"
             f"&nbsp;&nbsp;&nbsp;<span style='color:{c['fg']};'>{icon('check.png')} = Has a note</span>"
             f"&nbsp;&nbsp;&nbsp;<span style='color:{c['fg']};'><b>Bold</b> = New (not opened yet)</span>")
         self.legend_label.setStyleSheet(f"border: none; padding: 0 2px; color: {c['fg']};")
-        self.legend_label.setToolTip("Priority rows: priority above Routine, or a StatRep map pin that isn't Green")
+        self.legend_label.setToolTip("Priority rows: priority above Routine, or a StatRep map pin that isn't Green\n"
+                                     "PGP signed: signature not checked yet (select the message to check it)\n"
+                                     "Good: the signature matches (priority messages keep their color and get a checkmark)\n"
+                                     "Bad: the message was changed after it was signed\n"
+                                     "Unconfirmed: you don't have the sender's public key, or the key expired or was revoked")
+        self.legend_label.setMinimumWidth(1)   # a long legend must not stop the window getting narrower
         self.left_frame_layout.addWidget(self.legend_label)
         self.scrollbar = QScrollBar()
         self.file_treeview.setVerticalScrollBar(self.scrollbar)
@@ -978,9 +989,6 @@ class FileViewerApp(QMainWindow):
             self.show_styled_message("No status message to copy", 5000, "#CC0000")
             
     def _update_treeview(self):
-        script_dir = os.path.dirname(os.path.abspath(__file__))
-        check_icon = QIcon(os.path.join(script_dir, 'check.png'))
-        warning_icon = QIcon(os.path.join(script_dir, 'warning.png'))
         quiet = self._quiet_refresh_pending
         self._quiet_refresh_pending = False
         listed_before = set(self._listed_paths)
@@ -1015,21 +1023,15 @@ class FileViewerApp(QMainWindow):
                 self.COL_FORM: form_type,
                 self.COL_FILE: filename,
             }
-            # Red = priority/critical, blue = PGP signed, black = normal. Whole row, every
-            # column, so a dark system theme can't draw any of it white-on-white.
-            color = QColor(AppTheme.COLORS['priority'] if highlight else
-                            AppTheme.COLORS['signed'] if has_signature else AppTheme.COLORS['table_fg'])
             for col, text in values.items():
                 item.setText(col, self._list_text(text))
-                item.setForeground(col, QBrush(color))
             item.setToolTip(self.COL_SUBJECT, self._list_text(summary.get('subject', '')))
             item.setToolTip(self.COL_FILE, file_path)
             item.setData(0, Qt.UserRole, file_path)
             item.setData(0, Qt.UserRole + 1, highlight)
-            if highlight:
-                item.setIcon(0, warning_icon)
-            elif has_note:
-                item.setIcon(0, check_icon)
+            item.setData(0, Qt.UserRole + 2, has_signature)
+            item.setData(0, Qt.UserRole + 3, has_note)
+            self._style_row(item)
             self._set_row_new(item, self.seen.is_new(file_path))
         self.file_treeview.setSortingEnabled(True)
         self._listed_paths = {self.file_treeview.topLevelItem(i).data(0, Qt.UserRole)
@@ -1098,6 +1100,42 @@ class FileViewerApp(QMainWindow):
             new += self.seen.is_new(item.data(0, Qt.UserRole))
         count = f"{shown} of {total} messages" if text else f"{total} messages"
         self.list_count_label.setText(count + (f" ({new} new)" if new else ""))
+
+    def _style_row(self, item):
+        """A row's color and icon. Priority / critical is red, then signed messages by the
+        result of their signature check: blue = not checked yet, green = good, amber = can't
+        be confirmed. A bad signature goes before everything else: red with an X mark."""
+        c = AppTheme.COLORS
+        path, highlight, signed, has_note = (item.data(0, Qt.UserRole + i) for i in range(4))
+        checked = self.sig_results.get(path) if signed else ''
+        if checked == 'bad':
+            color = c['sig_bad']
+        elif highlight:
+            color = c['priority']
+        elif signed:
+            color = c[{'good': 'sig_good', 'unsure': 'sig_unsure'}.get(checked, 'signed')]
+        else:
+            color = c['table_fg']
+        # Every column, so a dark system theme can't draw any of it white-on-white
+        for col in range(len(self.LIST_HEADERS)):
+            item.setForeground(col, QBrush(QColor(color)))
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        if checked == 'bad':
+            item.setIcon(0, AppTheme.x_icon(color))
+        elif highlight and checked == 'good':
+            # The text stays the priority color, so a checkmark shows the good signature
+            item.setIcon(0, AppTheme.with_check_icon(os.path.join(script_dir, 'warning.png'), c['sig_good']))
+        elif highlight:
+            item.setIcon(0, QIcon(os.path.join(script_dir, 'warning.png')))
+        elif has_note:
+            item.setIcon(0, QIcon(os.path.join(script_dir, 'check.png')))
+        else:
+            item.setIcon(0, QIcon())
+        item.setToolTip(0, {
+            'good': "Signed: the signature is good",
+            'bad': "BAD SIGNATURE: the message was changed after it was signed",
+            'unsure': "Signed, but the signature can't be confirmed (click View Signature to see why)",
+        }.get(checked, "Signed: select the message to check its signature") if signed else "")
 
     # ------------------------------------------------------------------ new messages
     def _set_row_new(self, item, is_new):
@@ -1309,13 +1347,11 @@ class FileViewerApp(QMainWindow):
     def _refresh_note_icon(self):
         """Update the \u2713 note icon on the selected row without rescanning every folder."""
         note_file = self._note_file()
-        script_dir = os.path.dirname(os.path.abspath(__file__))
         for index in range(self.file_treeview.topLevelItemCount()):
             item = self.file_treeview.topLevelItem(index)
             if item.data(0, Qt.UserRole) == self.current_file_path:
-                if not item.data(0, Qt.UserRole + 1):  # priority rows keep their warning icon
-                    has_note = bool(self._read_note_file()[0])  # note text, not just tags
-                    item.setIcon(0, QIcon(os.path.join(script_dir, 'check.png')) if has_note else QIcon())
+                item.setData(0, Qt.UserRole + 3, bool(self._read_note_file()[0]))  # note text, not just tags
+                self._style_row(item)
                 break
 
     # ------------------------------------------------------------------ Settings menu
@@ -2313,6 +2349,20 @@ class FileViewerApp(QMainWindow):
         self.sig_result = PGPUtils.verify_signature(self.current_file_path)
         level = {'valid': 'info', 'bad': 'error', 'no_key': 'warning'}.get(self.sig_result.status, 'warning')
         self.set_status(self.sig_result.summary, level)
+        before = self.sig_results.get(self.current_file_path)
+        self.sig_results.record(self.current_file_path, self.sig_result)
+        for index in range(self.file_treeview.topLevelItemCount()):
+            item = self.file_treeview.topLevelItem(index)
+            if item.data(0, Qt.UserRole) == self.current_file_path:
+                item.setData(0, Qt.UserRole + 2, True)
+                self._style_row(item)
+                if self.sig_results.get(self.current_file_path) != before:
+                    # A new mark makes the line longer: don't let it cut off the time
+                    tree = self.file_treeview
+                    needed = tree.sizeHintForIndex(tree.indexFromItem(item, 0)).width() + 4
+                    if tree.columnWidth(0) < needed:
+                        tree.setColumnWidth(0, needed)
+                break
 
     def _update_signature_buttons(self, has_file):
         """View Signature: normal when valid, amber when the sender's key is missing,

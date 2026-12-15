@@ -51,7 +51,7 @@ These were made on the `ui-updates` branch, which also includes all the bug fixe
 - **Light, Dark, Auto and Custom themes.**
   - Auto follows your computer's setting.
   - Custom lets you pick your own main color and backgrounds.
-  - Colors that carry a meaning (priority red, signed blue, StatRep statuses) never
+  - StatRep Green, Yellow and Red inside a message, and error colors, never
     change.
 
 ### Notes and tags
@@ -108,6 +108,16 @@ this at the request of a user who signs messages with tools other than Kleopatra
   - Greyed out: the message isn't signed.
   - Click it for the details: who signed, when, the key fingerprint and algorithm,
     and whether you have marked the key as trusted.
+- **The message list shows the result too.** A signed message is blue until you select it,
+  which checks its signature. Then its row turns:
+  - Green: the signature is good.
+  - Red with an X at the start of the line: the message was changed after it was signed.
+  - Amber: it can't be confirmed (no public key for the sender, or the key expired or was
+    revoked).
+  - Priority messages keep their red text and warning icon. A good signature adds a green
+    checkmark next to the icon; a bad one replaces the icon with the red X.
+  - Results are remembered after a restart. A message goes back to blue if its file
+    changes, and an amber one also when you add a key.
 - **Sign button.** Saves a signed copy of the selected message (named
   `name-sig.k2s` by default; the original isn't changed). If you have more than one
   key, you pick which one. The folder and key you used last are remembered.
@@ -192,20 +202,22 @@ Made on the `all-forms` branch.
   - Colors in four tabs: **Main** (main color, main window background and text, panels,
     note and search boxes), **Message List** (table and table header, background and
     text), **Message** (viewed message background and text) and **Important Text**
-    (priority, PGP signed, StatRep Green / Yellow / Red). Items with both colors show
+    (priority, and signed messages: not checked, good, bad, can't be confirmed). Items with both colors show
     Background then Text on one line; every color has a Default button.
   - Ten more built-in themes: five light (Ocean, Desert Sand, Mint, Lavender, High
     Contrast Light) and five dark (Midnight Blue, Charcoal Amber, Forest Night, Night Red
     for night use, High Contrast Dark). Every color pair in them has a contrast of at
     least 4.5 to 1.
-  - **Readability check for important text**: a priority, PGP signed or StatRep color
-    that would be hard to read (contrast under 3 to 1) on the table, panel or viewed
-    message background can't be picked, and the window explains why. If a background
+  - **Readability check for important text**: a priority or signature color that
+    would be hard to read (contrast under 3 to 1) on the backgrounds it is drawn on can't be picked, and the window explains why. If a background
     change makes important text hard to read, a warning shows under the colors and Apply
     waits until it's fixed.
   - **Normal text is checked too** (main window, table, table header and viewed message
     text, against 4.5 to 1), but only as a warning: a hard-to-read color shows a popup
     with **Apply Anyway** and **Cancel**, and Apply Anyway uses it.
+  - StatRep Green, Yellow and Red can't be changed (they only show inside an opened
+    message). On an unusual message background they get lighter or darker by themselves
+    so they stay readable.
 - The Light theme's StatRep **Green** and **Yellow** are darker (#008A00 and #946C00), so
   they can be read on white; the old #00CC00 and #FFCC00 were 2.2 and 1.5 to 1.
   - Built-in themes can be edited as a draft; on Apply, the changes are saved as a new

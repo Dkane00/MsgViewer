@@ -47,7 +47,10 @@ class AppTheme:
         'selection': '#2D7DD2',
         'selection_fg': '#FFFFFF',
         'priority': '#FF0000',         # list rows: priority / critical
-        'signed': '#0000FF',           # list rows: PGP signed
+        'signed': '#0000FF',           # list rows: PGP signed, not checked yet
+        'sig_good': '#008A00',         # list rows: signature checked and good
+        'sig_bad': '#CC0000',          # list rows: signature doesn't match (and its X mark)
+        'sig_unsure': '#946C00',       # list rows: can't be confirmed (no public key...)
         'error': '#CC0000',            # status bar errors
         'warning_text': '#800000',
         'unsaved': '#CC6600',
@@ -92,6 +95,9 @@ class AppTheme:
         'selection': '#2D6BB0',
         'priority': '#FF6B6B',
         'signed': '#6CB4FF',
+        'sig_good': '#4CD964',
+        'sig_bad': '#FF6B6B',
+        'sig_unsure': '#FFD54F',
         'error': '#FF6B6B',
         'warning_text': '#FF8A80',
         'unsaved': '#FFB74D',
@@ -120,7 +126,7 @@ class AppTheme:
     THEMES = ['Auto', 'Light', 'Dark', 'Custom']   # what apply() accepts ('Custom' = a user theme)
 
     # Custom theme: what the user may change. Empty string = use the base theme's color.
-    # Colors that carry a meaning (priority red, signed blue, StatRep statuses, errors,
+    # Colors with a fixed meaning (StatRep Green, Yellow and Red, errors,
     # saved/unsaved, Filters ON, Delete) are deliberately not in this list.
     CUSTOM_DEFAULT = {
         'base': 'Light',      # 'Light' or 'Dark' starting point
@@ -136,17 +142,17 @@ class AppTheme:
         'message_bg': '',     # the message being viewed
         'message_text': '',
         'priority': '',       # important text: priority rows (red)
-        'signed': '',         # PGP signed rows (blue)
-        'status_green': '',   # StatRep statuses
-        'status_yellow': '',
-        'status_red': '',
+        'signed': '',         # PGP signed rows, not checked yet (blue)
+        'sig_good': '',       # signature checked: good (green)
+        'sig_bad': '',        # doesn't match (red, with an X mark)
+        'sig_unsure': '',     # can't be confirmed, e.g. no public key (amber)
     }
     # user theme setting -> the color it sets in a full color set
     CUSTOM_TO_COLOR = {
         'table_bg': 'table_bg', 'table_text': 'table_fg', 'header_bg': 'header_bg',
         'header_text': 'header_fg', 'message_bg': 'view_bg', 'message_text': 'view_fg',
-        'priority': 'priority', 'signed': 'signed', 'status_green': 'status_green',
-        'status_yellow': 'status_orange', 'status_red': 'status_red',
+        'priority': 'priority', 'signed': 'signed', 'sig_good': 'sig_good',
+        'sig_bad': 'sig_bad', 'sig_unsure': 'sig_unsure',
     }
     # Ready-made themes, built from the same settings a user theme has. Every pair of
     # colors in them was checked for contrast (at least 4.5 to 1).
@@ -165,9 +171,9 @@ class AppTheme:
             'message_text': '#0D1B2A',
             'priority': '#C62828',
             'signed': '#0050B3',
-            'status_green': '#2E7D32',
-            'status_yellow': '#8A6500',
-            'status_red': '#C62828',
+            'sig_good': '#2E7D32',
+            'sig_unsure': '#8A6500',
+            'sig_bad': '#C62828',
         },
         'Desert Sand': {'base': 'Light',
             'accent': '#8D5524',
@@ -183,9 +189,9 @@ class AppTheme:
             'message_text': '#2B1D10',
             'priority': '#B71C1C',
             'signed': '#1A4FA0',
-            'status_green': '#2E7D32',
-            'status_yellow': '#8A6500',
-            'status_red': '#B71C1C',
+            'sig_good': '#2E7D32',
+            'sig_unsure': '#8A6500',
+            'sig_bad': '#B71C1C',
         },
         'Mint': {'base': 'Light',
             'accent': '#00796B',
@@ -201,9 +207,9 @@ class AppTheme:
             'message_text': '#12322D',
             'priority': '#C62828',
             'signed': '#1E4FB5',
-            'status_green': '#2E7D32',
-            'status_yellow': '#8A6A00',
-            'status_red': '#C62828',
+            'sig_good': '#2E7D32',
+            'sig_unsure': '#8A6A00',
+            'sig_bad': '#C62828',
         },
         'Lavender': {'base': 'Light',
             'accent': '#6A4C93',
@@ -219,9 +225,9 @@ class AppTheme:
             'message_text': '#2A2140',
             'priority': '#C62828',
             'signed': '#1F4FB0',
-            'status_green': '#2E7D32',
-            'status_yellow': '#8A6500',
-            'status_red': '#C62828',
+            'sig_good': '#2E7D32',
+            'sig_unsure': '#8A6500',
+            'sig_bad': '#C62828',
         },
         'High Contrast Light': {'base': 'Light',
             'accent': '#1A1A1A',
@@ -237,9 +243,9 @@ class AppTheme:
             'message_text': '#000000',
             'priority': '#B00000',
             'signed': '#0000CC',
-            'status_green': '#006400',
-            'status_yellow': '#7A5C00',
-            'status_red': '#B00000',
+            'sig_good': '#006400',
+            'sig_unsure': '#7A5C00',
+            'sig_bad': '#B00000',
         },
         'Midnight Blue': {'base': 'Dark',
             'accent': '#2D66C0',
@@ -255,9 +261,9 @@ class AppTheme:
             'message_text': '#DCE6F2',
             'priority': '#FF6B6B',
             'signed': '#7FC4FF',
-            'status_green': '#5BD67A',
-            'status_yellow': '#FFD54F',
-            'status_red': '#FF6B6B',
+            'sig_good': '#5BD67A',
+            'sig_unsure': '#FFD54F',
+            'sig_bad': '#FF6B6B',
         },
         'Charcoal Amber': {'base': 'Dark',
             'accent': '#A35F00',
@@ -273,9 +279,9 @@ class AppTheme:
             'message_text': '#F0E6D2',
             'priority': '#FF7070',
             'signed': '#7DB8FF',
-            'status_green': '#66D17A',
-            'status_yellow': '#FFD24D',
-            'status_red': '#FF7070',
+            'sig_good': '#66D17A',
+            'sig_unsure': '#FFD24D',
+            'sig_bad': '#FF7070',
         },
         'Forest Night': {'base': 'Dark',
             'accent': '#2E7D4F',
@@ -291,9 +297,9 @@ class AppTheme:
             'message_text': '#D8E8DA',
             'priority': '#FF7A7A',
             'signed': '#80BFFF',
-            'status_green': '#6EE08A',
-            'status_yellow': '#FFD95A',
-            'status_red': '#FF7A7A',
+            'sig_good': '#6EE08A',
+            'sig_unsure': '#FFD95A',
+            'sig_bad': '#FF7A7A',
         },
         'Night Red': {'base': 'Dark',
             'accent': '#8B1A1A',
@@ -309,9 +315,9 @@ class AppTheme:
             'message_text': '#E05A5A',
             'priority': '#FFB000',
             'signed': '#F0A0FF',
-            'status_green': '#4CAF50',
-            'status_yellow': '#E0B000',
-            'status_red': '#FF5A5A',
+            'sig_good': '#4CAF50',
+            'sig_unsure': '#E0B000',
+            'sig_bad': '#FF5A5A',
         },
         'High Contrast Dark': {'base': 'Dark',
             'accent': '#FFD400',
@@ -327,9 +333,9 @@ class AppTheme:
             'message_text': '#FFFFFF',
             'priority': '#FF5050',
             'signed': '#66CCFF',
-            'status_green': '#00FF66',
-            'status_yellow': '#FFE600',
-            'status_red': '#FF5050',
+            'sig_good': '#00FF66',
+            'sig_unsure': '#FFE600',
+            'sig_bad': '#FF5050',
         },
     }
     LIGHT_PRESETS = ['Ocean', 'Desert Sand', 'Mint', 'Lavender', 'High Contrast Light']
@@ -339,7 +345,7 @@ class AppTheme:
 
     # Readability. Each text color is checked against the backgrounds it is drawn on.
     # Minimums are the WCAG ones: 4.5 to 1 for normal text, 3 to 1 for the bold
-    # important text (priority, signed and StatRep colors).
+    # important text (priority and signature colors).
     MIN_CONTRAST = 3.0          # important text
     MIN_TEXT_CONTRAST = 4.5     # normal text
     # (setting, the settings it falls back to when not set, color key, label,
@@ -347,9 +353,9 @@ class AppTheme:
     CHECKS = [
         ('priority', (), 'priority', "Priority / critical text", ['table', 'panel', 'message'], 3.0, True),
         ('signed', (), 'signed', "PGP signed text", ['table', 'panel'], 3.0, True),
-        ('status_green', (), 'status_green', "StatRep Green text", ['message'], 3.0, True),
-        ('status_yellow', (), 'status_orange', "StatRep Yellow text", ['message'], 3.0, True),
-        ('status_red', (), 'status_red', "StatRep Red text", ['message'], 3.0, True),
+        ('sig_good', (), 'sig_good', "Good signature text", ['table', 'panel'], 3.0, True),
+        ('sig_bad', (), 'sig_bad', "Bad signature text", ['table', 'panel'], 3.0, True),
+        ('sig_unsure', (), 'sig_unsure', "Unconfirmed signature text", ['table', 'panel'], 3.0, True),
         ('text', (), 'fg', "Main window text", ['window', 'panel', 'boxes'], 4.5, False),
         ('table_text', ('text',), 'table_fg', "Table text", ['table'], 4.5, False),
         ('header_text', ('text',), 'header_fg', "Table header text", ['header'], 4.5, False),
@@ -435,6 +441,43 @@ class AppTheme:
         return '#FFFFFF' if AppTheme.luminance(color) < 0.4 else '#000000'
 
     @staticmethod
+    def x_icon(color):
+        """A bold X in the given color: marks a bad signature in the message list."""
+        from PyQt5.QtCore import Qt, QPointF
+        from PyQt5.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+        pixmap = QPixmap(56, 56)     # drawn large, shown at 14 x 14
+        pixmap.fill(Qt.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(QPen(QColor(color), 11, Qt.SolidLine, Qt.RoundCap))
+        painter.drawLine(QPointF(10, 10), QPointF(46, 46))
+        painter.drawLine(QPointF(46, 10), QPointF(10, 46))
+        painter.end()
+        # The same X when the row is selected (Qt would tint it otherwise)
+        icon = QIcon(pixmap)
+        icon.addPixmap(pixmap, QIcon.Selected)
+        return icon
+
+    @staticmethod
+    def with_check_icon(icon_file, color):
+        """An icon file with a checkmark in the given color to the right of it: marks a
+        priority message whose signature is good. Wider than tall (32 x 14)."""
+        from PyQt5.QtCore import Qt, QPointF, QRect
+        from PyQt5.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
+        pixmap = QPixmap(128, 56)    # drawn large, shown at 32 x 14
+        pixmap.fill(Qt.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        painter.drawPixmap(QRect(0, 0, 56, 56), QPixmap(icon_file))
+        painter.setPen(QPen(QColor(color), 11, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        painter.drawPolyline(QPolygonF([QPointF(76, 30), QPointF(90, 45), QPointF(119, 11)]))
+        painter.end()
+        icon = QIcon(pixmap)
+        icon.addPixmap(pixmap, QIcon.Selected)
+        return icon
+
+    @staticmethod
     def custom_colors(custom):
         """Build a full color set from the Custom settings: a Light/Dark base, the user's
         main color (every shade of it worked out the same way the green ones are), and
@@ -480,7 +523,21 @@ class AppTheme:
         for setting, key in AppTheme.CUSTOM_TO_COLOR.items():
             if settings.get(setting):
                 c[key] = settings[setting]
+        # StatRep colors can't be chosen, so keep them readable on any message background
+        for key in ('status_green', 'status_orange', 'status_red'):
+            c[key] = AppTheme.readable_shade(c[key], c['view_bg'], AppTheme.MIN_CONTRAST)
         return c
+
+    @staticmethod
+    def readable_shade(color, background, minimum):
+        """The color itself if it can be read on the background, or else the nearest lighter
+        or darker shade of it that can."""
+        for step in range(21):
+            for end in ('#000000', '#FFFFFF'):
+                shade = AppTheme.mix(color, end, step / 20)
+                if AppTheme.contrast(shade, background) >= minimum:
+                    return shade
+        return AppTheme.readable_text_on(background)
 
     @staticmethod
     def apply(app, theme='Auto', custom=None):

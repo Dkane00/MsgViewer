@@ -17,14 +17,14 @@ name and saves the draft as a new theme. The built-in theme itself never changes
 A user theme is stored in settings.json under 'user_themes' as
 {name: {'base': 'Light'|'Dark', 'accent', 'background', 'panel', 'textbox', 'text'}},
 where an empty color means "the Light/Dark base theme's color". Colors that carry a
-meaning (priority red, signed blue, StatRep statuses, warnings) can't be changed.
+fixed meaning inside a message (StatRep Green, Yellow and Red) can't be changed.
 """
 import json
 import os
 import re
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor, QFont, QIcon
+from PyQt5.QtCore import Qt, QSize
+from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (
     QColorDialog, QComboBox, QDialog, QFileDialog, QFrame, QGridLayout, QGroupBox,
     QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
@@ -80,26 +80,28 @@ class ThemePreview(QFrame):
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search From, Subject, DTG...")
         search_row.addWidget(self.search, 1)
-        self.count = QLabel("4 messages (1 new)")
+        self.count = QLabel("7 messages (1 new)")
         search_row.addWidget(self.count)
         lp.addLayout(search_row)
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Received", "Subject", "From"])
         self.tree.setRootIsDecorated(False)
-        self.tree.setColumnWidth(0, 145)
+        self.tree.setIconSize(QSize(32, 14))   # as in the main window
+        self.tree.setColumnWidth(0, 165)
         self.tree.setColumnWidth(1, 240)
         self.tree.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.tree.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.tree.setFocusPolicy(Qt.NoFocus)
         rows = [("2026-12-07 17:24", "AmRRON Intelligence Brief", "N1CALL", 'signed', False),
+                ("2026-12-06 17:20", "Signature checked: good", "N1CALL", 'sig_good', False),
+                ("2026-12-06 08:03", "Signature checked: bad", "N5CALL", 'sig_bad', False),
+                ("2026-12-05 19:47", "Signature can't be confirmed", "N6CALL", 'sig_unsure', False),
                 ("2026-12-05 09:12", "EXAMPLE Shelter needs water", "N2CALL", 'priority', False),
                 ("2026-12-04 21:31", "Weekly net check-in", "N3CALL", 'fg', True),
                 ("2026-12-02 15:35", "Sandbags needed at the bridge", "N4CALL", 'fg', False)]
         self.rows = []
         for received, subject, sender, kind, new in rows:
             item = QTreeWidgetItem([received, subject, sender])
-            if kind == 'priority':
-                item.setIcon(0, QIcon(os.path.join(HERE, 'warning.png')))
             if new:
                 font = QFont()
                 font.setBold(True)
@@ -107,9 +109,9 @@ class ThemePreview(QFrame):
                     item.setFont(col, font)
             self.tree.addTopLevelItem(item)
             self.rows.append((item, kind))
-        self.tree.setCurrentItem(self.rows[3][0])
-        # header + 4 rows (sizes from the font, as the rows aren't laid out yet)
-        self.tree.setFixedHeight((line + 8) * 5 + 6)
+        self.tree.setCurrentItem(self.rows[-1][0])
+        # header + 7 rows (sizes from the font, as the rows aren't laid out yet)
+        self.tree.setFixedHeight((line + 8) + (line + 2) * 7 + 6)
         lp.addWidget(self.tree)
         self.legend = QLabel()
         lp.addWidget(self.legend)
@@ -200,9 +202,16 @@ class ThemePreview(QFrame):
         for item, kind in self.rows:
             for col in range(3):
                 item.setForeground(col, QColor(c['table_fg' if kind == 'fg' else kind]))
+            if kind == 'sig_bad':
+                item.setIcon(0, AppTheme.x_icon(c['sig_bad']))
+            elif kind == 'priority':   # shown as checked and good, to preview the checkmark
+                item.setIcon(0, AppTheme.with_check_icon(os.path.join(HERE, 'warning.png'), c['sig_good']))
         self.legend.setText(
             f"<span style='color:{c['priority']}; font-weight:bold;'>Priority / critical</span>&nbsp;&nbsp;"
             f"<span style='color:{c['signed']}; font-weight:bold;'>PGP signed</span>&nbsp;&nbsp;"
+            f"<span style='color:{c['sig_good']}; font-weight:bold;'>Good</span>&nbsp;&nbsp;"
+            f"<span style='color:{c['sig_bad']}; font-weight:bold;'>\u2716 Bad</span>&nbsp;&nbsp;"
+            f"<span style='color:{c['sig_unsure']}; font-weight:bold;'>Unconfirmed</span>&nbsp;&nbsp;"
             f"<span style='color:{c['fg']};'><b>Bold</b> = New</span>")
         status = lambda key, word: f"<span style='color:{c[key]}; font-weight:bold;'>{word}</span>"
         self.message.setText(
@@ -239,10 +248,10 @@ class ThemeManagerDialog(QDialog):
         ]),
         ("Important Text", [
             ("Priority / critical (normally red)", None, ('priority', 'priority')),
-            ("PGP signed (normally blue)", None, ('signed', 'signed')),
-            ("StatRep Green", None, ('status_green', 'status_green')),
-            ("StatRep Yellow", None, ('status_yellow', 'status_orange')),
-            ("StatRep Red", None, ('status_red', 'status_red')),
+            ("PGP signed, not checked yet (normally blue)", None, ('signed', 'signed')),
+            ("Good signature and its checkmark (normally green)", None, ('sig_good', 'sig_good')),
+            ("Bad signature and its X mark (normally red)", None, ('sig_bad', 'sig_bad')),
+            ("Signature can't be confirmed (normally amber)", None, ('sig_unsure', 'sig_unsure')),
         ]),
     ]
     TIPS = {
@@ -469,8 +478,8 @@ class ThemeManagerDialog(QDialog):
             self.base_combo.setCurrentText(settings.get('base', 'Light'))
             self.base_combo.blockSignals(False)
         if user:
-            self.color_hint.setText("The Important Text colors are how priority, signed and StatRep messages stand "
-                                    "out: pick ones that are easy to see on the table and message backgrounds.")
+            self.color_hint.setText("The Important Text colors are how priority and signed messages stand out "
+                                    "in the list: pick ones that are easy to see on the table background.")
         else:
             self.color_hint.setText("This is a built-in theme, so it doesn't change: you can try colors here, "
                                     "and when you press Apply they are saved as a new theme with a name you choose.")
@@ -554,7 +563,7 @@ class ThemeManagerDialog(QDialog):
         box = QMessageBox(QMessageBox.Warning, "Color Too Hard to Read",
             f"{value} can't be used for {problems[0]['label']}. It would be hard to read on:\n\n"
             + self._problem_lines(problems)
-            + "\n\nPriority, PGP signed and StatRep colors have to stand out, so this can't be skipped.",
+            + "\n\nPriority and signature colors have to stand out, so this can't be skipped.",
             parent=self)
         box.setStyleSheet("QLabel { min-width: 440px; }")
         box.exec_()
@@ -699,7 +708,7 @@ class ThemeManagerDialog(QDialog):
                 f"Some important text in {name} would be hard to read:\n\n"
                 + "\n".join(f"\u2022 {p['label']} ({p['color']}) on {p['bg_label']} ({p['bg_color']}): "
                              f"{p['ratio']:.1f} to 1, needs {p['minimum']:g}" for p in problems)
-                + "\n\nPriority, PGP signed and StatRep colors have to stand out. Change the text or "
+                + "\n\nPriority and signature colors have to stand out. Change the text or "
                   "background colors listed, then press Apply again.")
             return
         if name in AppTheme.BUILT_IN and self._edited(name):
