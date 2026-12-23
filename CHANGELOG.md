@@ -295,3 +295,29 @@ Made on the `msgviewer-rename` branch (December 2026).
 - In the list: From, Subject (General: subject; SitRep: category, state and grid, then the
   narrative; StatRep: location, then the narrative) and DTG are filled in.
 - **Filters** has a new "MAGNET" group: MAGNET General, MAGNET SitRep, MAGNET StatRep.
+
+## Winlink messages from Pat
+
+- **Winlink messages received by Pat** (getpat.io) are shown in the list alongside FLMsg,
+  FLAMP and MCForm messages. MsgViewer reads Pat's own mailbox folders (`in` and
+  `archive` for each callsign, under `~/.local/share/pat/mailbox` on Linux,
+  `%LOCALAPPDATA%\pat\mailbox` on Windows, `~/Library/Application Support/pat/mailbox`
+  on macOS) and never changes them. New messages show up (in bold) as Pat downloads them.
+- In the list: From, Subject, DTG (the Winlink date, UTC) and Prec / Pin (Routine,
+  Priority, Immediate or Flash, from the message or its `//WL2K P/` subject marker).
+  Priority, Immediate and Flash messages are shown as priority (red). Form Type shows
+  "Winlink Email" or the form's name, e.g. "Winlink: ICS213 General Message".
+- In the message: the details, the text, any attachments (by name and size), and for a
+  form message every answer in the form.
+- **All of Winlink's Standard Forms**: a form message's **View Form** opens the form's own
+  Winlink viewer page, filled in from the message (as Pat does), with the note and tags
+  underneath. The forms are read from Pat's `Standard_Forms` folder, not copied into
+  MsgViewer, so every form Pat has, and every form update Pat downloads, works. A form
+  Pat doesn't have still shows its answers.
+- Filters gets a **Winlink (Pat)** group: Winlink Email, one box per folder of Pat's
+  forms (ICS USA Forms, General Forms, ARC Forms and so on) and Other forms.
+- Folder Settings gets a **Winlink (Pat)** box: an on/off tick box, the mailbox folders
+  being read and the forms folder.
+- The Winlink messages already in Pat's mailbox the first time aren't marked as new.
+  Sign is turned off for Winlink messages.
+- Filters: a form type name containing "&" (e.g. "NY & NJ State Forms") shows correctly.

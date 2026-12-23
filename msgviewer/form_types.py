@@ -9,6 +9,7 @@ from pathlib import Path
 
 import flmsg_forms
 import mcforms
+import winlink
 
 # AmRRON custom forms, matched on the form file name inside the message
 # (e.g. "CUSTOM_FORM,amrron_statrep_V5.1.html"). Any 5.x version is accepted.
@@ -43,6 +44,8 @@ FILTER_GROUPS = [
     ('Weather', ['Hurricane Report', 'Severe Weather', 'Storm Report']),
     ('CAP / RAFAC', ['CAP 105', 'CAP 110', 'RAFAC F126']),
     ('MCForms (JS8Call)', mcforms.FILTER_NAMES),
+    # From the folders of Pat's Standard_Forms, so it follows Pat's form updates
+    ('Winlink (Pat)', winlink.filter_names()),
 ]
 FILTER_FORM_TYPES = [name for _, names in FILTER_GROUPS for name in names]
 
@@ -52,11 +55,16 @@ FILTER_TOOLTIPS.update({
     'MAGNET General': 'MAGNET General Use Form (FLMsg custom form)',
     'MAGNET SitRep': 'MAGNET Situation Report (FLMsg custom form)',
     'MAGNET StatRep': 'MAGNET Station Status Report (FLMsg custom form)',
+    winlink.EMAIL: 'Winlink messages received by Pat that aren\'t forms',
+    winlink.OTHER_FORMS: 'Winlink form messages whose form isn\'t in Pat\'s forms folder',
 })
+for _name in winlink.filter_names():
+    FILTER_TOOLTIPS.setdefault(_name, 'Winlink form messages using the forms in Pat\'s "'
+                               + _name.split(': ', 1)[-1] + '" folder')
 
 # Every file extension the folder scan reads
 MESSAGE_EXTENSIONS = tuple(sorted(set(EXTENSION_FORMS) | set(flmsg_forms.FILE_EXTENSIONS)
-                                 | {mcforms.MCF_EXTENSION}))
+                                 | {mcforms.MCF_EXTENSION, winlink.B2F_EXTENSION}))
 
 
 def is_every_form_type(selected):
@@ -94,6 +102,8 @@ def detect_form_type(content, file_path):
         return 'B2s Blank'
     if suffix == mcforms.MCF_EXTENSION:      # an MCForm read from JS8Call's log
         return mcforms.form_type(content)
+    if suffix == winlink.B2F_EXTENSION:      # a Winlink message received by Pat
+        return winlink.form_type(file_path)
     key = flmsg_forms.form_key(content)      # FLMsg built-in form, by its form line
     if key:
         return flmsg_forms.FORMS[key]['name']
@@ -111,6 +121,10 @@ def is_mcform(form_type):
     return form_type in mcforms.FILTER_NAMES
 
 
+def is_winlink(form_type):
+    return form_type == winlink.EMAIL or (form_type or '').startswith('Winlink: ')
+
+
 def flmsg_key(form_type):
     """'ics213' for 'ICS 213' and so on; None for forms that aren't FLMsg built-ins."""
     return flmsg_forms.NAME_TO_KEY.get(form_type)
@@ -121,6 +135,8 @@ def is_priority(form_type, prec_label):
     precedence. (A StatRep's map pin is checked separately.)"""
     if form_type in FORMS_WITH_PRECEDENCE:
         return prec_label not in ('Routine', 'R', '')
+    if is_winlink(form_type):
+        return winlink.is_urgent(prec_label)
     key = flmsg_key(form_type)
     if key and prec_label:
         return flmsg_forms.label_is_urgent(key, prec_label)

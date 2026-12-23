@@ -7,6 +7,7 @@ from form_types import (detect_form_type, precedence_label, FORMS_WITH_PRECEDENC
                         flmsg_key, is_priority, is_status_alert, MESSAGE_EXTENSIONS)
 import flmsg_forms
 import mcforms
+import winlink
 
 class FileProcessor(QThread):
     file_found = pyqtSignal()
@@ -80,18 +81,21 @@ class FileProcessor(QThread):
                     if self.show_only_sig_k2s and not has_signature:
                         continue
                     is_mcf = file_path.suffix.lower() == mcforms.MCF_EXTENSION
+                    is_b2f = file_path.suffix.lower() == winlink.B2F_EXTENSION
                     if not self.form_type or is_every_form_type(self.form_type) or form_type in self.form_type:
                         key = flmsg_key(form_type)
                         fields = flmsg_forms.read_fields(file_path.read_bytes()) if key else None
                         if is_mcf:
                             prec_label = ''      # MCForms carry no precedence
+                        elif is_b2f:
+                            prec_label = winlink.precedence(winlink.read_file(file_path))
                         elif key:
                             prec_label = flmsg_forms.precedence(key, fields).title()
                         elif form_type == 'B2s Blank':
                             prec_label = self._b2s_prec_label(file_path)
                         else:
                             prec_label = self._extract_prec_label(content)
-                        map_pin_label = '' if is_mcf else self._extract_map_pin_label(content, form_type)
+                        map_pin_label = '' if (is_mcf or is_b2f) else self._extract_map_pin_label(content, form_type)
                         is_critical = self._is_critical_message(form_type, prec_label, map_pin_label)
                         if self.show_only_highlighted and not is_critical:
                             print(f"Skipped non-critical file: {file_path.name}, form_type={form_type}, prec_label={prec_label}, map_pin_label={map_pin_label}")
@@ -116,6 +120,7 @@ class FileProcessor(QThread):
                             has_note,
                             has_signature,
                             (mcforms.summary(content) if is_mcf
+                             else winlink.summary(file_path) if is_b2f
                              else self._flmsg_summary(key, fields, content) if key
                              else self._extract_summary(content, form_type, file_path))
                         ])

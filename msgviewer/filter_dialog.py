@@ -54,7 +54,7 @@ class FilterDialog(QDialog):
             form_layout.addWidget(heading, row, 0, 1, columns)
             row += 1
             for i, form in enumerate(names):
-                cb = QCheckBox(form)
+                cb = QCheckBox(form.replace('&', '&&'))   # a single & would underline the next letter
                 if form in FILTER_TOOLTIPS:
                     cb.setToolTip(FILTER_TOOLTIPS[form])
                 self.form_checkboxes[form] = cb

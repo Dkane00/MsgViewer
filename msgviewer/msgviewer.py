@@ -28,9 +28,10 @@ from theme_manager import ThemeManagerDialog
 from seen_messages import SeenMessages
 from signature_results import SignatureResults
 from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type,
-                        flmsg_key, is_priority, is_status_alert, STATUS_FORMS, MESSAGE_EXTENSIONS)
+                        flmsg_key, is_priority, is_status_alert, STATUS_FORMS, MESSAGE_EXTENSIONS, is_winlink)
 import flmsg_forms
 import mcforms
+import winlink
 from pgp_utils import PGPUtils, SignatureViewer
 import re
 import webbrowser
@@ -308,7 +309,7 @@ class DirectoriesDialog(QDialog):
         self.initUI()
 
     def initUI(self):
-        self.setMinimumSize(560, 560)
+        self.setMinimumSize(560, 700)
         layout = QVBoxLayout(self)
         layout.setSpacing(15)
         layout.setContentsMargins(10, 10, 10, 10)
@@ -383,6 +384,32 @@ class DirectoriesDialog(QDialog):
         mc_layout.addWidget(mc_info)
         mc_group.setLayout(mc_layout)
         layout.addWidget(mc_group)
+
+        # Winlink: Pat's own mailbox folders, and its Standard_Forms for the form viewers
+        wl_group = QGroupBox("Winlink (Pat)")
+        wl_layout = QVBoxLayout()
+        wl_layout.setContentsMargins(10, 10, 10, 10)
+        self.winlink_checkbox = QCheckBox("Show Winlink messages received by Pat")
+        self.winlink_checkbox.setChecked(self.settings.get('winlink_enabled', True))
+        self.winlink_checkbox.setToolTip("Reads Pat's in and archive mailbox folders; "
+                                         "Pat's messages aren't changed")
+        wl_layout.addWidget(self.winlink_checkbox)
+        boxes = winlink.received_folders()
+        if boxes:
+            found = "Reading:<br>" + "<br>".join(f"&nbsp;&nbsp;{short(p)}" for p in boxes)
+        else:
+            found = f"No Pat mailbox found yet (looked in {short(winlink.mailbox_dir())})."
+        forms = winlink.forms_dir()
+        if winlink.catalog():
+            forms_text = f"Form viewers from:<br>&nbsp;&nbsp;{short(forms)}"
+        else:
+            forms_text = "Pat's Winlink forms aren't downloaded yet (in Pat: Forms, Update)."
+        wl_info = QLabel(f"{found}<br>{forms_text}")
+        wl_info.setWordWrap(True)
+        wl_info.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        wl_layout.addWidget(wl_info)
+        wl_group.setLayout(wl_layout)
+        layout.addWidget(wl_group)
 
         # Buttons
         btn_layout = QHBoxLayout()
@@ -470,6 +497,7 @@ class DirectoriesDialog(QDialog):
             'directories': self.get_directories(),
             'html_save_directory': self.html_path.text(),
             'mcforms_enabled': self.mcforms_checkbox.isChecked(),
+            'winlink_enabled': self.winlink_checkbox.isChecked(),
         }
 
 
@@ -1037,7 +1065,7 @@ class FileViewerApp(QMainWindow):
                 highlight = True
             if form_type in STATUS_FORMS:
                 prec_text = f"{STATUS_FORMS[form_type]}: {map_pin_label}" if map_pin_label else ''
-            elif form_type in FORMS_WITH_PRECEDENCE or flmsg_key(form_type):
+            elif form_type in FORMS_WITH_PRECEDENCE or flmsg_key(form_type) or is_winlink(form_type):
                 prec_text = prec_label
             else:
                 prec_text = ''
@@ -1222,13 +1250,31 @@ class FileViewerApp(QMainWindow):
         return self.load_settings().get('mcforms_enabled', True)
 
     def _scan_directories(self, directories):
-        """The message folders, plus MsgViewer's own MCForm folder when MCForms are on."""
+        """The message folders, plus MsgViewer's own MCForm folder when MCForms are on and
+        Pat's received-mail folders when Winlink is on."""
         folders = list(directories or [])
         if self._mcforms_on():
             folder = mcforms.messages_dir()
             folder.mkdir(parents=True, exist_ok=True)
             folders.append(folder.as_posix())
+        if self._winlink_on():
+            folders += [p.as_posix() for p in winlink.received_folders()]
         return folders
+
+    # ------------------------------------------------------------------ Winlink (Pat)
+    def _winlink_on(self):
+        return self.load_settings().get('winlink_enabled', True)
+
+    def _seed_winlink(self):
+        """The Winlink messages already in Pat's mailbox the first time aren't "new"."""
+        if not self._winlink_on() or self.load_settings().get('winlink_seeded'):
+            return
+        if not self.seen.needs_seeding:
+            paths = [p.resolve().as_posix() for folder in winlink.received_folders()
+                     for p in folder.glob('*') if winlink.is_b2f(p)]
+            if paths:
+                self.seen.mark_all_seen(paths)
+        self.save_settings({'winlink_seeded': True})
 
     def _import_mcforms(self):
         """Save any new MCForms from JS8Call's log as .mcf files. Returns how many."""
@@ -1825,6 +1871,7 @@ class FileViewerApp(QMainWindow):
                 pass
             old.wait(5000)
         self._import_mcforms()
+        self._seed_winlink()
         self.processor = FileProcessor(
             self._scan_directories(directories),
             form_type or self.form_type, 
@@ -1846,6 +1893,9 @@ class FileViewerApp(QMainWindow):
             except OSError:
                 pass
             return mcforms.form_body(content, AppTheme.COLORS)
+        if file_path and winlink.is_b2f(file_path):
+            # Winlink message received by Pat: its text, attachments and form answers
+            return winlink.message_body(file_path, AppTheme.COLORS)
         key = flmsg_key(form_type)
         if key:
             # FLMsg built-in form: shown with FLMsg's own layout (flmsg_forms.py).
@@ -1986,6 +2036,8 @@ class FileViewerApp(QMainWindow):
             if not Path(file_path).exists():
                 self.show_styled_message(f"File {file_path} does not exist", 10000, "#CC0000")
                 return
+            if winlink.is_b2f(file_path) and self._view_winlink_form(file_path):
+                return
             try:
                 with open(file_path, 'r', encoding='latin1', errors='replace') as file:
                     content = file.read().replace('\r\n', '\n').replace('\ufffd', '*')
@@ -2011,6 +2063,8 @@ class FileViewerApp(QMainWindow):
                 form_title = form_titles.get(form_type, 'Unknown Form')
                 if mcforms.is_mcf(file_path):
                     form_title = mcforms.title(Path(file_path).read_text(encoding='utf-8', errors='replace'))
+                elif winlink.is_b2f(file_path):
+                    form_title = winlink.title(file_path)
                 filename = Path(file_path).name
                 html_content = f"""
                 <!DOCTYPE html>
@@ -2198,6 +2252,33 @@ class FileViewerApp(QMainWindow):
                 self.show_styled_message(f"Error generating form view: {e}", 10000, "#CC0000")
                 return
 
+    def _view_winlink_form(self, file_path):
+        """Open a Winlink form message in the browser using the form's own Winlink viewer
+        page, with the note and tags underneath. False when it isn't a form message or Pat
+        doesn't have the viewer (then the usual page is shown)."""
+        note_content, tags = self._current_note() if self.current_file_path else ("", [])
+        extra = ""
+        if note_content.strip() or tags:
+            esc = lambda t: t.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+            extra = ("<div style='font-family: Arial, sans-serif; max-width: 800px; margin: 20px auto; "
+                     "padding: 12px; border: 2px solid #009900; border-radius: 5px; background: #FFFFFF; "
+                     "color: #000000;'><h2 style='margin-top: 0;'>Analyst Note</h2>")
+            if tags:
+                extra += "<p><b>Tags:</b> " + ", ".join(esc(t) for t in tags) + "</p>"
+            extra += "<p>" + (esc(note_content).replace('\n', '<br>') or "[No note content]") + "</p></div>"
+        try:
+            page = winlink.filled_viewer(file_path, extra)
+        except Exception as e:
+            print(f"Could not fill the Winlink viewer for {file_path}: {e}")
+            return False
+        if page is None:
+            return False
+        temp_file = os.path.join(os.path.dirname(__file__), "temp_form.html")
+        with open(temp_file, 'w', encoding='utf-8') as f:
+            f.write(page)
+        webbrowser.open(Path(temp_file).absolute().as_uri())
+        return True
+
     def _save_as_html(self):
         with AppTheme.use_light():
             self._save_as_html_light()
@@ -2238,6 +2319,8 @@ class FileViewerApp(QMainWindow):
             form_title = form_titles.get(form_type, 'Unknown Form')
             if mcforms.is_mcf(file_path):
                 form_title = mcforms.title(Path(file_path).read_text(encoding='utf-8', errors='replace'))
+            elif winlink.is_b2f(file_path):
+                form_title = winlink.title(file_path)
             filename = Path(file_path).name
             html_content = f"""
             <!DOCTYPE html>
@@ -2489,10 +2572,13 @@ class FileViewerApp(QMainWindow):
                     c['filter_on'], AppTheme.readable_text_on(c['filter_on']), c['filter_on_hover']))
 
         is_mcform = has_file and mcforms.is_mcf(self.current_file_path or '')
-        can_sign = has_file and not signed and not is_mcform and bool(self.gpg_path)
+        is_winlink = has_file and winlink.is_b2f(self.current_file_path or '')
+        can_sign = has_file and not signed and not is_mcform and not is_winlink and bool(self.gpg_path)
         self.sign_button.setEnabled(can_sign)
         if is_mcform:
             self.sign_button.setToolTip("MCForms heard on JS8Call can't be signed here")
+        elif is_winlink:
+            self.sign_button.setToolTip("Winlink messages can't be signed here")
         elif not self.gpg_path:
             self.sign_button.setToolTip("Signing needs GnuPG (Gpg4win on Windows)")
         elif signed:
