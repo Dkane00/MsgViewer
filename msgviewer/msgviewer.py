@@ -37,7 +37,7 @@ from pgp_utils import PGPUtils, SignatureViewer
 import re
 import webbrowser
 
-APP_VERSION = "4.0.0"
+APP_VERSION = "4.0.1"
 APP_NAME = "MsgViewer"   # formerly FLMsgViewer (original program by Rich Whittington (KD9DSS))
 
 

@@ -1,6 +1,10 @@
 # Changelog
 
-**Current version: 4.0.0**
+**Current version: 4.0.1**
+
+4.0.1 added MCForms from JS8Call, the MAGNET custom forms, Winlink messages from Pat,
+folding sections in Filters, and Winlink signatures with settable MCForm and Winlink
+folders (the last five sections below).
 
 A summary of what changed in MsgViewer (formerly FLMsgViewer) compared with the
 original **FLMsgViewer 3.8.0 by Rich Whittington (KD9DSS)**, plus the signature features from KD9DSS's 3.9.2.

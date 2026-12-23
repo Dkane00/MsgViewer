@@ -2,19 +2,58 @@
 
 # MsgViewer
 
-MsgViewer shows the messages you receive with **FLMsg** and **FLAMP** in one
+MsgViewer gathers the radio messages you receive from several programs into one
 easy-to-read window. It highlights messages that need attention (priority,
-StatReps, signed messages), shows every FLMsg built-in form the way FLMsg lays
-it out, checks and makes PGP signatures, and lets you add your own notes and tags.
+StatReps, signed messages), shows each form the way its own program lays it out,
+checks and makes PGP signatures, and lets you add your own notes and tags.
 
-MsgViewer was called **FLMsgViewer** until December 2026.
+MsgViewer was called **FLMsgViewer** until December 2026, when it only showed
+FLMsg and FLAMP messages.
+
+## What it shows
+
+- **FLMsg and FLAMP messages**: every form built into FLMsg (ICS, HICS, Radiogram,
+  Red Cross, MARS, weather and more), plain FLMsg messages, and the AmRRON custom
+  forms (SitRep, StatRep, SpotRep, Blank).
+- **MAGNET custom forms**: General, SitRep and StatRep, read from FLMsg's custom
+  forms folder.
+- **MCForms heard by JS8Call**: read from JS8Call's message logs (`DIRECTED.TXT`),
+  using 34 built-in form files (JS8Spotter and SitRepNet forms).
+- **Winlink messages received by Pat**: plain Winlink email and messages that use
+  Winlink's Standard Forms. MsgViewer only reads Pat's mailbox and never changes it.
+  View Form opens Winlink's own form page, filled in, using the forms Pat has
+  already downloaded.
+
+Each source can be turned on or off, and its folders chosen, in
+**Settings ▸ Folder Settings**. Programs you don't use can simply be left off.
+
+## Main features
+
+- **Highlighting**: priority messages and StatReps with a Yellow or Red status are
+  shown in red; signed messages show whether the signature is good, bad or can't be
+  checked; new messages are bold until opened.
+- **PGP signatures**: check and sign FLMsg, FLAMP and Winlink messages with GnuPG
+  (Kleopatra optional).
+- **Notes and tags** on any message.
+- **Search and Filters**: by form type (in folding sections), tag, date, signed,
+  priority, or has a note.
+- **View Form / Save to HTML**: the full form layout in your browser, with your
+  note and tags underneath.
+- **Themes**: Light, Dark, Auto (follows your computer), 10 more built-in themes,
+  and your own made in the Theme Manager.
+- **Automatic refresh** when a new message arrives.
 
 ## Credits
 
 - **Original program: FLMsgViewer by Rich Whittington (KD9DSS)**, who created it and wrote the
   first version of the built-in PGP signature checking.
-- User-interface updates, bug fixes and all of FLMsg's built-in forms by **W6MZT**.
+- User-interface updates, bug fixes, all of FLMsg's built-in forms, MAGNET forms,
+  MCForms and Winlink messages by **W6MZT**.
 - The built-in form layouts come from **FLMsg** by David Freese, **W1HKJ**, and others.
+- The MCForm form files come from **JS8Map Spotter** by MJ Jordan (**KW3KW**): the
+  JS8Spotter forms by **KF7MIX** and the SitRepNet forms by **KN4AM** and others.
+- Winlink's Standard Forms belong to the Winlink Development Team; MsgViewer uses
+  the copy Pat downloads and does not include them.
 
 Full credits are in [CREDITS.md](CREDITS.md), and what changed is in
 [CHANGELOG.md](CHANGELOG.md).
@@ -27,7 +66,8 @@ MsgViewer is free software under the **GNU General Public License, version 3**
 ## Running it
 
 You need Python 3.8 or newer and PyQt5. GnuPG (`gpg`) is needed only for
-checking and signing PGP signatures.
+checking and signing PGP signatures. FLMsg, FLAMP, JS8Call and Pat are only needed
+for the messages they receive; MsgViewer looks in their usual folders.
 
 Linux (Debian, Ubuntu, Mint):
 
