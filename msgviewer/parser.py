@@ -155,6 +155,107 @@ class Parser:
                 parsed_dict[field] = parsed_dict[field].replace('\\n\\n', '<br><br>').replace('\\n', '<br>')
         return Parser.format_fields_in_two_columns(parsed_dict, 'Narrative/Comments')
 
+    # ---------------------------------------------------------------- MAGNET custom forms
+    # Their drop-down lists save the whole chosen text (e.g. "Priority"), so most values
+    # need no mapping. A few saved values are short forms or have spelling slips in the
+    # form itself; these show them as the form's list does.
+    MAGNET_REGIONS = {'ALL': 'All Regions', 'A': 'All Regions'}
+
+    @staticmethod
+    def _magnet_text(parsed, *fields):
+        """Literal \\n in long text fields -> real line breaks."""
+        for field in fields:
+            if field in parsed:
+                parsed[field] = parsed[field].replace('\\n', '<br>')
+
+    @staticmethod
+    def parse_magnet_general_content(content):
+        """MAGNET General Use Form (magnet_general_v1.x.html)."""
+        field_titles = {
+            'L01': 'DTG / Msg ID',
+            'L02': 'To',
+            'L03': 'From',
+            'L04': 'Region',
+            'L05': 'Subject',
+            'L06': 'Message',
+        }
+        parsed = Parser.parse_form_fields(content, field_titles, {'Region': Parser.MAGNET_REGIONS})
+        Parser._magnet_text(parsed, 'Message')
+        return Parser.format_fields_in_two_columns(parsed, 'Message')
+
+    @staticmethod
+    def parse_magnet_sitrep_content(content):
+        """MAGNET Situation Report (magnet_sitrep_v1.x.html)."""
+        field_titles = {
+            'L01': 'To',
+            'L02': 'From',
+            'L03': 'Prec',
+            'L14': 'DTG / Msg ID',
+            'L04': 'Incident Status',
+            'L05': 'Category',
+            'L06': 'News Source',
+            'L07': 'Source Trust / Confidence',
+            'L08': 'Impacted Region',
+            'L12': 'Affected Area Size',
+            'L09': 'State',
+            'L10': 'Country',
+            'L11': 'Grid',
+            'L13': 'Narrative',
+        }
+        trust = {}
+        for saved_word, shown in (('Trusted', 'Trusted'), ('Questionale', 'Questionable'),
+                                  ('Questionable', 'Questionable'), ('Unkown', 'Unknown'),
+                                  ('Unknown', 'Unknown')):
+            for level in ('High', 'Medium', 'Low'):
+                trust[f'{saved_word} {level}'] = f'{shown} / {level}'
+        mappings = {
+            'News Source': {'Natl News': "Nat'l News", 'Inter News': "Internat'l News",
+                            'HUMINT': 'Human'},
+            'Source Trust / Confidence': trust,
+            'Impacted Region': Parser.MAGNET_REGIONS,
+            'Category': {'Military': 'Military Conflict', 'Climate': 'Climate / Environment',
+                         'Health': 'Health / Wellness', 'Supply': 'Supply Chain'},
+        }
+        parsed = Parser.parse_form_fields(content, field_titles, mappings)
+        Parser._magnet_text(parsed, 'Narrative')
+        return Parser.format_fields_in_two_columns(parsed, 'Narrative')
+
+    # MAGNET StatRep status answers, by how good they are (first, second, third choice)
+    MAGNET_STATUS_LEVELS = {
+        'Local Status': ('Green / Stable', 'Yellow / Limited Disruption', 'Red / Major Disruption'),
+        'Grid Power': ('Present', 'Unstable / Sporadic', 'Outage / Lost'),
+        'Comms / Internet': ('Normal', 'Limited / Unreliable', 'Down / Out'),
+        'Mobility / Transport': ('Clear', 'Restricted', 'Blocked'),
+        'Resources / Supplies': ('Adequate', 'Limited', 'Critical'),
+    }
+
+    @staticmethod
+    def parse_magnet_statrep_content(content):
+        """MAGNET Station Status Report (magnet_statrep_v1.x.html). The five status
+        answers are colored green / yellow / red like the AmRRON StatRep's."""
+        field_titles = {
+            'L01': 'DTG',
+            'L02': 'To',
+            'L03': 'From',
+            'L04': 'Location',
+            'L05': 'Station Type',
+            'L06': 'Station Power',
+            'L07': 'Local Status',
+            'L08': 'Grid Power',
+            'L09': 'Comms / Internet',
+            'L10': 'Mobility / Transport',
+            'L11': 'Resources / Supplies',
+            'L12': 'Narrative',
+        }
+        parsed = Parser.parse_form_fields(content, field_titles)
+        classes = ('status-green', 'status-orange', 'status-red')
+        for field, levels in Parser.MAGNET_STATUS_LEVELS.items():
+            value = parsed.get(field, '')
+            if value in levels:
+                parsed[field] = f"<span class='{classes[levels.index(value)]}'>{value}</span>"
+        Parser._magnet_text(parsed, 'Narrative')
+        return Parser.format_fields_in_two_columns(parsed, 'Narrative')
+
     @staticmethod
     def parse_b2s_form_content(data):
         """A plain FLMsg blank message (.b2s): one message box. data is the file's

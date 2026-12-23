@@ -28,7 +28,7 @@ from theme_manager import ThemeManagerDialog
 from seen_messages import SeenMessages
 from signature_results import SignatureResults
 from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type,
-                        flmsg_key, is_priority, MESSAGE_EXTENSIONS)
+                        flmsg_key, is_priority, is_status_alert, STATUS_FORMS, MESSAGE_EXTENSIONS)
 import flmsg_forms
 import mcforms
 from pgp_utils import PGPUtils, SignatureViewer
@@ -1031,12 +1031,12 @@ class FileViewerApp(QMainWindow):
         for file_data in self.processor.files:
             filename, form_type, file_date, file_path, prec_label, map_pin_label, has_note, has_signature, summary = file_data
             highlight = False
-            if form_type == 'StatRep' and map_pin_label not in ['Green', 'G', '']:
+            if is_status_alert(form_type, map_pin_label):
                 highlight = True
             if is_priority(form_type, prec_label):
                 highlight = True
-            if form_type == 'StatRep':
-                prec_text = f"Pin: {map_pin_label}"
+            if form_type in STATUS_FORMS:
+                prec_text = f"{STATUS_FORMS[form_type]}: {map_pin_label}" if map_pin_label else ''
             elif form_type in FORMS_WITH_PRECEDENCE or flmsg_key(form_type):
                 prec_text = prec_label
             else:
@@ -1870,6 +1870,12 @@ class FileViewerApp(QMainWindow):
             parsed_content = Parser.parse_statrep_content(content, self.statrep_fields)
         elif form_type == 'SpotRep':
             parsed_content = Parser.parse_spotrep_content(content)
+        elif form_type == 'MAGNET General':
+            parsed_content = Parser.parse_magnet_general_content(content)
+        elif form_type == 'MAGNET SitRep':
+            parsed_content = Parser.parse_magnet_sitrep_content(content)
+        elif form_type == 'MAGNET StatRep':
+            parsed_content = Parser.parse_magnet_statrep_content(content)
         else:
             form_type, _ = self.get_file_info(file_path)
             parsed_content = self.parse_unknown_content(content, form_type)
@@ -1993,6 +1999,9 @@ class FileViewerApp(QMainWindow):
                     'StatRep': 'AmRRON Status Report Form',
                     'AmRRON Blank': 'AmRRON Blank Form',
                     'SpotRep': 'AmRRON Spot Report Form',
+                    'MAGNET General': 'MAGNET General Use Form',
+                    'MAGNET SitRep': 'MAGNET Situation Report',
+                    'MAGNET StatRep': 'MAGNET Station Status Report',
                     'B2s Blank': 'FLMsg B2s Blank Form',
                     'K2s Form': 'K2s Form',
                     **flmsg_forms.TITLES,
@@ -2217,6 +2226,9 @@ class FileViewerApp(QMainWindow):
                 'StatRep': 'AmRRON Status Report Form',
                 'AmRRON Blank': 'AmRRON Blank Form',
                 'SpotRep': 'AmRRON Spot Report Form',
+                'MAGNET General': 'MAGNET General Use Form',
+                'MAGNET SitRep': 'MAGNET Situation Report',
+                'MAGNET StatRep': 'MAGNET Station Status Report',
                 'B2s Blank': 'FLMsg B2s Blank Form',
                 'K2s Form': 'K2s Form',
                 **flmsg_forms.TITLES,

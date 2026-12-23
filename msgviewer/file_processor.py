@@ -4,7 +4,7 @@ from PyQt5.QtCore import QThread, pyqtSignal, QDate
 from pathlib import Path
 import datetime
 from form_types import (detect_form_type, precedence_label, FORMS_WITH_PRECEDENCE, is_every_form_type,
-                        flmsg_key, is_priority, MESSAGE_EXTENSIONS)
+                        flmsg_key, is_priority, is_status_alert, MESSAGE_EXTENSIONS)
 import flmsg_forms
 import mcforms
 
@@ -91,7 +91,7 @@ class FileProcessor(QThread):
                             prec_label = self._b2s_prec_label(file_path)
                         else:
                             prec_label = self._extract_prec_label(content)
-                        map_pin_label = '' if is_mcf else self._extract_map_pin_label(content)
+                        map_pin_label = '' if is_mcf else self._extract_map_pin_label(content, form_type)
                         is_critical = self._is_critical_message(form_type, prec_label, map_pin_label)
                         if self.show_only_highlighted and not is_critical:
                             print(f"Skipped non-critical file: {file_path.name}, form_type={form_type}, prec_label={prec_label}, map_pin_label={map_pin_label}")
@@ -212,6 +212,19 @@ class FileProcessor(QThread):
                     location = self._snippet(f.get('L07', ''), 40)
                     summary.update({'from': f.get('L02', ''), 'dtg': f.get('L04', ''),
                                     'subject': ' \u2014 '.join(v for v in (activity, location) if v)})
+                elif form_type == 'MAGNET General':
+                    summary.update({'from': f.get('L03', ''), 'subject': self._snippet(f.get('L05', '')),
+                                    'dtg': f.get('L01', '')})
+                elif form_type == 'MAGNET SitRep':
+                    place = ' '.join(v for v in (f.get('L09', ''), f.get('L11', '')) if v)
+                    what = ' \u2014 '.join(v for v in (f.get('L05', ''), place) if v)
+                    text = self._snippet(f.get('L13', ''), 60)
+                    summary.update({'from': f.get('L02', ''), 'dtg': f.get('L14', ''),
+                                    'subject': ' \u2014 '.join(v for v in (what, text) if v)})
+                elif form_type == 'MAGNET StatRep':
+                    text = self._snippet(f.get('L12', ''))
+                    summary.update({'from': f.get('L03', ''), 'dtg': f.get('L01', ''),
+                                    'subject': ' \u2014 '.join(v for v in (f.get('L04', ''), text) if v)})
                 elif form_type == 'StatRep':
                     place = ' '.join(v for v in (f.get('L04', ''), f.get('L05', '')) if v)
                     text = self._snippet(f.get('L18', ''))
@@ -251,7 +264,11 @@ class FileProcessor(QThread):
     def _extract_prec_label(self, content):
         return precedence_label(content)
 
-    def _extract_map_pin_label(self, content):
+    def _extract_map_pin_label(self, content, form_type=None):
+        if form_type == 'MAGNET StatRep':
+            # Local Status, e.g. "Yellow / Limited Disruption" -> "Yellow"
+            status = self._line_fields(content).get('L07', '')
+            return status.split('/')[0].strip().title() if status else ''
         map_pin_match = re.search(r'L06\s*,?\s*([GYRU])', content, re.IGNORECASE)
         map_pin_code = map_pin_match.group(1) if map_pin_match else 'G'
         return {
@@ -263,7 +280,7 @@ class FileProcessor(QThread):
 
     def _is_critical_message(self, form_type, prec_label, map_pin_label):
         is_critical = False
-        if form_type == 'StatRep' and map_pin_label not in ['Green', 'G', '']:
+        if is_status_alert(form_type, map_pin_label):
             is_critical = True
         elif is_priority(form_type, prec_label):
             is_critical = True

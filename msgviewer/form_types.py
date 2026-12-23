@@ -13,6 +13,10 @@ import mcforms
 # AmRRON custom forms, matched on the form file name inside the message
 # (e.g. "CUSTOM_FORM,amrron_statrep_V5.1.html"). Any 5.x version is accepted.
 CUSTOM_FORMS = [
+    # MAGNET custom forms (e.g. "CUSTOM_FORM,magnet_sitrep_v1.1.2.html"); any 1.x version
+    ('magnet_general_v1.', 'MAGNET General'),
+    ('magnet_sitrep_v1.', 'MAGNET SitRep'),
+    ('magnet_statrep_v1.', 'MAGNET StatRep'),
     ('blank_form_v5.', 'AmRRON Blank'),
     ('sitrep_v5.', 'SitRep'),
     ('statrep_v5.', 'StatRep'),
@@ -30,6 +34,7 @@ EXTENSION_FORMS = {
 FILTER_GROUPS = [
     ('AmRRON / Custom', ['SitRep', 'StatRep', 'SpotRep', 'AmRRON Blank', 'B2s Blank',
                          'K2s Form', 'HTML Form']),
+    ('MAGNET', ['MAGNET General', 'MAGNET SitRep', 'MAGNET StatRep']),
     ('ICS', ['ICS 203', 'ICS 205', 'ICS 205A', 'ICS 206', 'ICS 213', 'ICS 214',
              'ICS 216', 'ICS 309']),
     ('HICS', ['HICS 203', 'HICS 206', 'HICS 213', 'HICS 214']),
@@ -43,6 +48,11 @@ FILTER_FORM_TYPES = [name for _, names in FILTER_GROUPS for name in names]
 
 # Hover text for form types whose name doesn't say enough
 FILTER_TOOLTIPS = dict(mcforms.FILTER_TOOLTIPS)
+FILTER_TOOLTIPS.update({
+    'MAGNET General': 'MAGNET General Use Form (FLMsg custom form)',
+    'MAGNET SitRep': 'MAGNET Situation Report (FLMsg custom form)',
+    'MAGNET StatRep': 'MAGNET Station Status Report (FLMsg custom form)',
+})
 
 # Every file extension the folder scan reads
 MESSAGE_EXTENSIONS = tuple(sorted(set(EXTENSION_FORMS) | set(flmsg_forms.FILE_EXTENSIONS)
@@ -66,7 +76,15 @@ PRECEDENCE = {
 }
 
 # Forms whose L03 field is a precedence (so non-Routine ones are shown as priority)
-FORMS_WITH_PRECEDENCE = ['AmRRON Blank', 'B2s Blank', 'SitRep', 'SpotRep']
+FORMS_WITH_PRECEDENCE = ['AmRRON Blank', 'B2s Blank', 'SitRep', 'SpotRep', 'MAGNET SitRep']
+
+# Forms with an overall green/yellow/red status (shown in the Prec / Pin column);
+# anything but green makes the message critical (red in the list)
+STATUS_FORMS = {'StatRep': 'Pin', 'MAGNET StatRep': 'Status'}
+
+
+def is_status_alert(form_type, status):
+    return form_type in STATUS_FORMS and status not in ('Green', 'G', '')
 
 
 def detect_form_type(content, file_path):
@@ -112,6 +130,8 @@ def is_priority(form_type, prec_label):
 def precedence_label(content):
     """'Routine', 'Priority', 'Immediate' or 'Flash' from the form's L03 line
     (Routine when there isn't one)."""
-    match = re.search(r'^L03\s*,\s*([A-Za-z])\s*$', content or '', re.MULTILINE)
-    code = match.group(1).upper() if match else 'R'
-    return PRECEDENCE.get(code, 'Routine')
+    match = re.search(r'^L03\s*,\s*([A-Za-z]+)\s*$', content or '', re.MULTILINE)
+    code = match.group(1) if match else 'R'
+    if code.title() in ('Routine', 'Priority', 'Immediate', 'Flash'):
+        return code.title()       # MAGNET SitRep saves the whole word
+    return PRECEDENCE.get(code.upper(), 'Routine')

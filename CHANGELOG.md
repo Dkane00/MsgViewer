@@ -277,3 +277,21 @@ Made on the `msgviewer-rename` branch (December 2026).
 - With automatic folder checking on, a new MCForm appears a moment after JS8Call
   logs it. Forms already in the log the first time aren't marked new.
 - Sign is turned off for MCForms.
+
+## MAGNET custom forms
+
+- **The three MAGNET FLMsg custom forms are shown**: General Use Form, Situation Report
+  (SitRep) and Station Status Report (StatRep) — `magnet_general_v1.x.html`,
+  `magnet_sitrep_v1.x.html` and `magnet_statrep_v1.x.html` in `~/.nbems/CUSTOM`. Any 1.x
+  version is recognised.
+- Each field is shown with its label. A few saved values are shown as the form's list
+  shows them (e.g. "Inter News" as "Internat'l News", "Unkown Medium" as
+  "Unknown / Medium").
+- **MAGNET SitRep**: Priority, Immediate and Flash messages are shown as priority (red).
+- **MAGNET StatRep**: the Prec / Pin column shows the Local Status ("Status: Yellow"); a
+  Yellow or Red local status makes the message critical (red), like a non-green AmRRON
+  StatRep map pin. In the message, the five status answers are colored green, yellow or
+  red.
+- In the list: From, Subject (General: subject; SitRep: category, state and grid, then the
+  narrative; StatRep: location, then the narrative) and DTG are filled in.
+- **Filters** has a new "MAGNET" group: MAGNET General, MAGNET SitRep, MAGNET StatRep.
