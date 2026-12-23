@@ -6,6 +6,7 @@ import datetime
 from form_types import (detect_form_type, precedence_label, FORMS_WITH_PRECEDENCE, is_every_form_type,
                         flmsg_key, is_priority, MESSAGE_EXTENSIONS)
 import flmsg_forms
+import mcforms
 
 class FileProcessor(QThread):
     file_found = pyqtSignal()
@@ -78,16 +79,19 @@ class FileProcessor(QThread):
                         has_signature = self._has_signature_block(content)
                     if self.show_only_sig_k2s and not has_signature:
                         continue
+                    is_mcf = file_path.suffix.lower() == mcforms.MCF_EXTENSION
                     if not self.form_type or is_every_form_type(self.form_type) or form_type in self.form_type:
                         key = flmsg_key(form_type)
                         fields = flmsg_forms.read_fields(file_path.read_bytes()) if key else None
-                        if key:
+                        if is_mcf:
+                            prec_label = ''      # MCForms carry no precedence
+                        elif key:
                             prec_label = flmsg_forms.precedence(key, fields).title()
                         elif form_type == 'B2s Blank':
                             prec_label = self._b2s_prec_label(file_path)
                         else:
                             prec_label = self._extract_prec_label(content)
-                        map_pin_label = self._extract_map_pin_label(content)
+                        map_pin_label = '' if is_mcf else self._extract_map_pin_label(content)
                         is_critical = self._is_critical_message(form_type, prec_label, map_pin_label)
                         if self.show_only_highlighted and not is_critical:
                             print(f"Skipped non-critical file: {file_path.name}, form_type={form_type}, prec_label={prec_label}, map_pin_label={map_pin_label}")
@@ -111,7 +115,8 @@ class FileProcessor(QThread):
                             map_pin_label,
                             has_note,
                             has_signature,
-                            (self._flmsg_summary(key, fields, content) if key
+                            (mcforms.summary(content) if is_mcf
+                             else self._flmsg_summary(key, fields, content) if key
                              else self._extract_summary(content, form_type, file_path))
                         ])
                 except Exception as e:

@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 import flmsg_forms
+import mcforms
 
 # AmRRON custom forms, matched on the form file name inside the message
 # (e.g. "CUSTOM_FORM,amrron_statrep_V5.1.html"). Any 5.x version is accepted.
@@ -36,11 +37,16 @@ FILTER_GROUPS = [
     ('MARS', ['MARS Daily', 'MARS IN/EEI', 'MARS Net', 'MARS Army', 'MARS Message']),
     ('Weather', ['Hurricane Report', 'Severe Weather', 'Storm Report']),
     ('CAP / RAFAC', ['CAP 105', 'CAP 110', 'RAFAC F126']),
+    ('MCForms (JS8Call)', mcforms.FILTER_NAMES),
 ]
 FILTER_FORM_TYPES = [name for _, names in FILTER_GROUPS for name in names]
 
+# Hover text for form types whose name doesn't say enough
+FILTER_TOOLTIPS = dict(mcforms.FILTER_TOOLTIPS)
+
 # Every file extension the folder scan reads
-MESSAGE_EXTENSIONS = tuple(sorted(set(EXTENSION_FORMS) | set(flmsg_forms.FILE_EXTENSIONS)))
+MESSAGE_EXTENSIONS = tuple(sorted(set(EXTENSION_FORMS) | set(flmsg_forms.FILE_EXTENSIONS)
+                                 | {mcforms.MCF_EXTENSION}))
 
 
 def is_every_form_type(selected):
@@ -68,6 +74,8 @@ def detect_form_type(content, file_path):
     suffix = Path(file_path).suffix.lower()
     if suffix == '.b2s':
         return 'B2s Blank'
+    if suffix == mcforms.MCF_EXTENSION:      # an MCForm read from JS8Call's log
+        return mcforms.form_type(content)
     key = flmsg_forms.form_key(content)      # FLMsg built-in form, by its form line
     if key:
         return flmsg_forms.FORMS[key]['name']
@@ -79,6 +87,10 @@ def detect_form_type(content, file_path):
     if key:
         return flmsg_forms.FORMS[key]['name']
     return EXTENSION_FORMS.get(suffix, 'Unknown')
+
+
+def is_mcform(form_type):
+    return form_type in mcforms.FILTER_NAMES
 
 
 def flmsg_key(form_type):

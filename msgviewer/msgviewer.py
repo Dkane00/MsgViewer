@@ -30,6 +30,7 @@ from signature_results import SignatureResults
 from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type,
                         flmsg_key, is_priority, MESSAGE_EXTENSIONS)
 import flmsg_forms
+import mcforms
 from pgp_utils import PGPUtils, SignatureViewer
 import re
 import webbrowser
@@ -307,7 +308,7 @@ class DirectoriesDialog(QDialog):
         self.initUI()
 
     def initUI(self):
-        self.setMinimumSize(520, 400)
+        self.setMinimumSize(560, 560)
         layout = QVBoxLayout(self)
         layout.setSpacing(15)
         layout.setContentsMargins(10, 10, 10, 10)
@@ -358,6 +359,30 @@ class DirectoriesDialog(QDialog):
         html_layout.addWidget(html_change_btn)
         html_group.setLayout(html_layout)
         layout.addWidget(html_group)
+
+        # MCForms: read from JS8Call's own log of directed messages
+        mc_group = QGroupBox("MCForms (JS8Call)")
+        mc_layout = QVBoxLayout()
+        mc_layout.setContentsMargins(10, 10, 10, 10)
+        self.mcforms_checkbox = QCheckBox("Show MCForms heard by JS8Call")
+        self.mcforms_checkbox.setChecked(self.settings.get('mcforms_enabled', True))
+        self.mcforms_checkbox.setToolTip("MCForms are read from JS8Call's DIRECTED.TXT log, "
+                                         "so forms heard while MsgViewer was closed show too")
+        mc_layout.addWidget(self.mcforms_checkbox)
+        home = str(Path.home())
+        short = lambda p: str(p).replace(home, '~', 1)
+        logs = mcforms.find_directed_logs()
+        if logs:
+            found = "Reading:<br>" + "<br>".join(f"&nbsp;&nbsp;{short(p)}" for p in logs)
+        else:
+            found = "No JS8Call log (DIRECTED.TXT) found on this computer yet."
+        mc_info = QLabel(f"{found}<br>Extra or newer form files (.txt) go in:<br>"
+                         f"&nbsp;&nbsp;{short(mcforms.user_forms_dir())}")
+        mc_info.setWordWrap(True)
+        mc_info.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        mc_layout.addWidget(mc_info)
+        mc_group.setLayout(mc_layout)
+        layout.addWidget(mc_group)
 
         # Buttons
         btn_layout = QHBoxLayout()
@@ -444,6 +469,7 @@ class DirectoriesDialog(QDialog):
         return {
             'directories': self.get_directories(),
             'html_save_directory': self.html_path.text(),
+            'mcforms_enabled': self.mcforms_checkbox.isChecked(),
         }
 
 
@@ -495,6 +521,7 @@ class FileViewerApp(QMainWindow):
         # refresh the list without disturbing the message or note being read.
         self.folder_watcher = QFileSystemWatcher(self)
         self.folder_watcher.directoryChanged.connect(self._folder_changed)
+        self.folder_watcher.fileChanged.connect(self._js8call_log_changed)
         self.auto_refresh_timer = QTimer(self)
         self.auto_refresh_timer.setSingleShot(True)
         self.auto_refresh_timer.setInterval(2000)
@@ -1021,7 +1048,7 @@ class FileViewerApp(QMainWindow):
                 self.COL_SUBJECT: summary.get('subject', ''),
                 self.COL_DTG: summary.get('dtg', ''),
                 self.COL_PREC: prec_text,
-                self.COL_FORM: form_type,
+                self.COL_FORM: summary.get('form', form_type),   # MCForms: 'MCForm F!104'
                 self.COL_FILE: filename,
             }
             for col, text in values.items():
@@ -1177,10 +1204,53 @@ class FileViewerApp(QMainWindow):
         watched = self.folder_watcher.directories()
         if watched:
             self.folder_watcher.removePaths(watched)
+        watched_files = self.folder_watcher.files()
+        if watched_files:
+            self.folder_watcher.removePaths(watched_files)
         if self.load_settings().get('auto_refresh', True):
-            for directory in self.selected_directories:
+            for directory in self._scan_directories(self.selected_directories):
                 self._watch_tree(directory)
+            if self._mcforms_on():
+                # JS8Call adds to its log as it hears; a new MCForm in it becomes an .mcf file
+                logs = [str(p) for p in mcforms.find_directed_logs()]
+                if logs:
+                    self.folder_watcher.addPaths(logs)
         self._update_refresh_state()
+
+    # ------------------------------------------------------------------ MCForms
+    def _mcforms_on(self):
+        return self.load_settings().get('mcforms_enabled', True)
+
+    def _scan_directories(self, directories):
+        """The message folders, plus MsgViewer's own MCForm folder when MCForms are on."""
+        folders = list(directories or [])
+        if self._mcforms_on():
+            folder = mcforms.messages_dir()
+            folder.mkdir(parents=True, exist_ok=True)
+            folders.append(folder.as_posix())
+        return folders
+
+    def _import_mcforms(self):
+        """Save any new MCForms from JS8Call's log as .mcf files. Returns how many."""
+        if not self._mcforms_on():
+            return 0
+        folder = mcforms.messages_dir()
+        first_time = not folder.exists() or not any(folder.iterdir())
+        try:
+            written = mcforms.import_from_logs(folder)
+        except Exception as e:
+            print(f"Could not read MCForms from JS8Call's log: {e}")
+            return 0
+        if written and first_time and not self.seen.needs_seeding:
+            # The forms already in the log when MCForms were first turned on aren't "new"
+            self.seen.mark_all_seen(Path(p).resolve().as_posix() for p in written)
+        return len(written)
+
+    def _js8call_log_changed(self, path):
+        if path not in self.folder_watcher.files() and os.path.exists(path):
+            self.folder_watcher.addPath(path)   # the log was replaced: watch the new one
+        if self._import_mcforms():
+            self.auto_refresh_timer.start()
 
     def _update_refresh_state(self):
         """Right end of the status bar: is auto-refresh on, and when did the list last update."""
@@ -1413,7 +1483,7 @@ class FileViewerApp(QMainWindow):
             QMessageBox.Yes | QMessageBox.No)
         if reply != QMessageBox.Yes:
             return
-        OrphanedNotesDialog(self.notes_dir, self.selected_directories, self).exec_()
+        OrphanedNotesDialog(self.notes_dir, self._scan_directories(self.selected_directories), self).exec_()
         self.reload_directory()
 
     def open_directories_dialog(self):
@@ -1754,8 +1824,9 @@ class FileViewerApp(QMainWindow):
             except TypeError:
                 pass
             old.wait(5000)
+        self._import_mcforms()
         self.processor = FileProcessor(
-            directories, 
+            self._scan_directories(directories),
             form_type or self.form_type, 
             self.date_range, 
             show_only_highlighted or self.show_only_highlighted,
@@ -1768,6 +1839,13 @@ class FileViewerApp(QMainWindow):
         self.processor.start()
 
     def display_content(self, content, form_type, file_path=""):
+        if file_path and mcforms.is_mcf(file_path):
+            # MCForm from JS8Call: answers matched to the form's questions (mcforms.py)
+            try:
+                content = Path(file_path).read_text(encoding='utf-8', errors='replace')
+            except OSError:
+                pass
+            return mcforms.form_body(content, AppTheme.COLORS)
         key = flmsg_key(form_type)
         if key:
             # FLMsg built-in form: shown with FLMsg's own layout (flmsg_forms.py).
@@ -1922,6 +2000,8 @@ class FileViewerApp(QMainWindow):
                     'Unknown': 'Unknown Form'
                 }
                 form_title = form_titles.get(form_type, 'Unknown Form')
+                if mcforms.is_mcf(file_path):
+                    form_title = mcforms.title(Path(file_path).read_text(encoding='utf-8', errors='replace'))
                 filename = Path(file_path).name
                 html_content = f"""
                 <!DOCTYPE html>
@@ -2144,6 +2224,8 @@ class FileViewerApp(QMainWindow):
                 'Unknown': 'Unknown Form'
             }
             form_title = form_titles.get(form_type, 'Unknown Form')
+            if mcforms.is_mcf(file_path):
+                form_title = mcforms.title(Path(file_path).read_text(encoding='utf-8', errors='replace'))
             filename = Path(file_path).name
             html_content = f"""
             <!DOCTYPE html>
@@ -2394,9 +2476,12 @@ class FileViewerApp(QMainWindow):
                 self.verify_sig_button.setStyleSheet(self._button_stylesheet(
                     c['filter_on'], AppTheme.readable_text_on(c['filter_on']), c['filter_on_hover']))
 
-        can_sign = has_file and not signed and bool(self.gpg_path)
+        is_mcform = has_file and mcforms.is_mcf(self.current_file_path or '')
+        can_sign = has_file and not signed and not is_mcform and bool(self.gpg_path)
         self.sign_button.setEnabled(can_sign)
-        if not self.gpg_path:
+        if is_mcform:
+            self.sign_button.setToolTip("MCForms heard on JS8Call can't be signed here")
+        elif not self.gpg_path:
             self.sign_button.setToolTip("Signing needs GnuPG (Gpg4win on Windows)")
         elif signed:
             self.sign_button.setToolTip("This message is already signed")

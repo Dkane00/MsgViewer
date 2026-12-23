@@ -32,6 +32,13 @@ The built-in form layouts in `msgviewer/flmsg_forms/` are copied from
 software under the GNU General Public License version 3 or later. They are copied by
 `tools/extract_flmsg_forms.py` and filled in the same way FLMsg fills them.
 
+## MCForm form files
+
+The MCForm form files in `msgviewer/mcform_files/` are the ones that ship with
+**JS8Map Spotter 1.76** by MJ Jordan, **KW3KW** (GPL-3.0): the default
+**JS8Spotter** MCForms by **KF7MIX** (kf7mix.com) and the **SitRepNet** forms by
+**KN4AM** (SitRepNet.com) and others. Each file keeps its makers' notes.
+
 ## Changes in this version
 
 User-interface updates and bug fixes by **W6MZT**, made with the help of

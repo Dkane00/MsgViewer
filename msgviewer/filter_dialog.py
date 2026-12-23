@@ -3,7 +3,7 @@ from PyQt5.QtCore import Qt, QDate
 from app_theme import AppTheme
 from tag_manager import TagManager
 from manage_tags_dialog import ManageTagsDialog
-from form_types import FILTER_FORM_TYPES, FILTER_GROUPS
+from form_types import FILTER_FORM_TYPES, FILTER_GROUPS, FILTER_TOOLTIPS
 
 class FilterDialog(QDialog):
     def __init__(self, tag_manager, parent=None):
@@ -40,7 +40,7 @@ class FilterDialog(QDialog):
         no_forms_btn.clicked.connect(lambda: self._set_all_forms(False))
         form_buttons.addWidget(no_forms_btn)
         form_outer.addLayout(form_buttons)
-        # Grouped (AmRRON, ICS, HICS, Ham, MARS, Weather, CAP), four columns wide,
+        # Grouped (AmRRON, ICS, HICS, Ham, MARS, Weather, CAP, MCForms), four columns wide,
         # in a scrolling box so the window still fits a small laptop screen
         form_widget = QWidget()
         form_layout = QGridLayout(form_widget)
@@ -55,6 +55,8 @@ class FilterDialog(QDialog):
             row += 1
             for i, form in enumerate(names):
                 cb = QCheckBox(form)
+                if form in FILTER_TOOLTIPS:
+                    cb.setToolTip(FILTER_TOOLTIPS[form])
                 self.form_checkboxes[form] = cb
                 form_layout.addWidget(cb, row + i // columns, i % columns)
             row += (len(names) + columns - 1) // columns

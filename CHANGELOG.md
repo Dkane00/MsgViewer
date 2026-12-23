@@ -252,3 +252,28 @@ Made on the `msgviewer-rename` branch (December 2026).
 - **User manual** renamed to `docs/MsgViewer-User-Manual.pdf`.
 - **New icon**: an open envelope with a wire-frame eye (`app_icon.svg`, with a
   256-pixel `app_icon.png` made from it).
+
+## MCForms from JS8Call
+
+- **MCForms are shown.** MCForms (the JS8Call "micro forms" such as `F!104`, from
+  JS8Spotter and SitRepNet) are read from JS8Call's own log of directed messages
+  (`DIRECTED.TXT`), so forms heard while MsgViewer was closed show too. Every JS8Call
+  log on the computer is read (a JS8Call started with `--rig-name` keeps its own).
+- Each form found is saved once as a small `.mcf` file in `~/.config/msgviewer/mcform_messages`
+  (Windows: `AppData\Roaming\MsgViewer\mcform_messages`), so MCForms get notes, tags, the
+  "new" marking and the date filter like any other message. Its date is when it was heard.
+- **The message view** matches each answer to its question, grouped by the form's
+  sections, then the typed-in fields (grid, state, ...), the comment, and the text as
+  received. Answers that aren't a choice on the form, or missing answers, are shown in red.
+- In the list: From = the sender, Subject = form number, form name and comment,
+  DTG = when the sender filled the form in (their own clock time, not UTC),
+  Form Type = e.g. "MCForm F!702A".
+- 34 form files are built in (see `CREDITS.md`). A form MsgViewer doesn't know still
+  shows its answer codes and fields; to add or update a form, put its `.txt` form file
+  in `~/.config/msgviewer/mcforms`.
+- **Filters** has a new "MCForms (JS8Call)" group: 100s, 300s, 500s, 700s and Other.
+- **Folder Settings** has an "MCForms (JS8Call)" box: a tick box to turn MCForms on or
+  off, the JS8Call logs being read, and the folder for extra form files.
+- With automatic folder checking on, a new MCForm appears a moment after JS8Call
+  logs it. Forms already in the log the first time aren't marked new.
+- Sign is turned off for MCForms.
