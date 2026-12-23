@@ -706,6 +706,7 @@ class AppTheme:
         }}
         QCheckBox::indicator:hover {{ border-color: {c['fg']}; }}
         QCheckBox::indicator:checked {{ image: url({tick}); border: none; background: transparent; }}
+        QCheckBox::indicator:indeterminate {{ border: 1px solid {c['fg']}; background-color: {c['muted']}; }}
         QCheckBox::indicator:disabled {{ border-color: {c['disabled_bg']}; }}
         """
 

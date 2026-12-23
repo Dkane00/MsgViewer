@@ -321,3 +321,13 @@ Made on the `msgviewer-rename` branch (December 2026).
 - The Winlink messages already in Pat's mailbox the first time aren't marked as new.
   Sign is turned off for Winlink messages.
 - Filters: a form type name containing "&" (e.g. "NY & NJ State Forms") shows correctly.
+
+## Filters: folding sections
+
+- Each section of the form types in **Filters** (AmRRON / Custom, MAGNET, ICS ...
+  Winlink) can be folded away: click its arrow or its name. Sections start folded,
+  except one with only some of its form types ticked. **Expand All** and **Collapse
+  All** open or fold every section.
+- Each section has its own tick box: click it to tick everything in the section, or to
+  untick it all when everything was already ticked. It shows half-filled when only some
+  are ticked, and a count shows how many, e.g. "(2 of 8)".
