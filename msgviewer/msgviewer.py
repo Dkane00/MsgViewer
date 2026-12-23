@@ -12,7 +12,7 @@ from PyQt5.QtWidgets import (
     QLabel, QPushButton, QTreeWidget, QTreeWidgetItem,
     QTextEdit, QScrollBar, QFileDialog, QStatusBar,
     QMessageBox, QMenu, QFrame, QCheckBox, QStackedWidget, QComboBox, QDialog,
-    QGroupBox, QLineEdit, QListWidget, QGridLayout, QSplitter, QHeaderView, QScrollArea,
+    QGroupBox, QLineEdit, QListWidget, QListWidgetItem, QGridLayout, QSplitter, QHeaderView, QScrollArea,
     QStyledItemDelegate, QSizePolicy
 )
 from PyQt5.QtCore import Qt, QTimer, QDate, QByteArray, QSize, QFileSystemWatcher
@@ -28,7 +28,8 @@ from theme_manager import ThemeManagerDialog
 from seen_messages import SeenMessages
 from signature_results import SignatureResults
 from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type,
-                        flmsg_key, is_priority, is_status_alert, STATUS_FORMS, MESSAGE_EXTENSIONS, is_winlink)
+                        flmsg_key, is_priority, is_status_alert, STATUS_FORMS, MESSAGE_EXTENSIONS, is_winlink,
+                        refresh_winlink_filters)
 import flmsg_forms
 import mcforms
 import winlink
@@ -309,14 +310,15 @@ class DirectoriesDialog(QDialog):
         self.initUI()
 
     def initUI(self):
-        self.setMinimumSize(560, 700)
+        self.setMinimumWidth(640)
         layout = QVBoxLayout(self)
-        layout.setSpacing(15)
-        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(8)
+        layout.setContentsMargins(10, 8, 10, 10)
+        folders_page = layout
 
-        # Add/Remove/Clear buttons (shown under the folder list)
-        file_btn_layout = QHBoxLayout()
-        file_btn_layout.setSpacing(10)
+        # Add/Remove/Clear buttons (in a column beside the folder list)
+        file_btn_layout = QVBoxLayout()
+        file_btn_layout.setSpacing(4)
         add_btn = QPushButton("Add")
         add_btn.clicked.connect(self.add_directory)
         remove_btn = QPushButton("Remove")
@@ -326,14 +328,14 @@ class DirectoriesDialog(QDialog):
         file_btn_layout.addWidget(add_btn)
         file_btn_layout.addWidget(remove_btn)
         file_btn_layout.addWidget(clear_btn)
-        file_btn_layout.addStretch()
 
         # Message folders (where FLMsg and FLAMP save received messages)
         file_group = QGroupBox("Message Folders (FLMsg and FLAMP)")
-        self.file_layout = QVBoxLayout()
-        self.file_layout.setContentsMargins(10, 10, 10, 10)
+        self.file_layout = QVBoxLayout()      # the list (or the first-start note)
+        self.file_layout.setContentsMargins(0, 0, 0, 0)
         self.file_list = QListWidget()
         self.file_list.addItems(self.settings.get('directories', []))
+        self._fit_rows(self.file_list, 3)      # room for the FLMsg and FLAMP folders
         self.file_list.setToolTip("Usually ~/.nbems/ICS/messages (FLMsg) and ~/.nbems/FLAMP/rx (FLAMP)")
         self.welcome_label = QLabel("Please add your FLMsg and FLAMP message folders.")
         self.welcome_label.setStyleSheet(f"font-weight: bold; font-size: 12pt; color: {AppTheme.COLORS['error']}; text-align: center;")
@@ -344,9 +346,11 @@ class DirectoriesDialog(QDialog):
         else:
             self.file_layout.addWidget(self.file_list)
             self.welcome_label.setVisible(False)
-        self.file_layout.addLayout(file_btn_layout)
-        file_group.setLayout(self.file_layout)
-        layout.addWidget(file_group, 1)
+        file_row = QHBoxLayout()
+        file_row.addLayout(self.file_layout, 1)
+        file_row.addLayout(file_btn_layout)
+        file_group.setLayout(file_row)
+        folders_page.addWidget(file_group)
 
         # Where Save to HTML puts its pages
         html_group = QGroupBox("HTML Save Folder")
@@ -359,57 +363,68 @@ class DirectoriesDialog(QDialog):
         html_change_btn.clicked.connect(self.change_html_directory)
         html_layout.addWidget(html_change_btn)
         html_group.setLayout(html_layout)
-        layout.addWidget(html_group)
+        folders_page.addWidget(html_group)
 
-        # MCForms: read from JS8Call's own log of directed messages
+        home = str(Path.home())
+        short = lambda p: str(p).replace(home, '~', 1)
+
+        # MCForms: read from JS8Call's own log(s) of directed messages
         mc_group = QGroupBox("MCForms (JS8Call)")
-        mc_layout = QVBoxLayout()
-        mc_layout.setContentsMargins(10, 10, 10, 10)
+        mc_page = QVBoxLayout(mc_group)
+        mc_page.setSpacing(4)
         self.mcforms_checkbox = QCheckBox("Show MCForms heard by JS8Call")
         self.mcforms_checkbox.setChecked(self.settings.get('mcforms_enabled', True))
         self.mcforms_checkbox.setToolTip("MCForms are read from JS8Call's DIRECTED.TXT log, "
                                          "so forms heard while MsgViewer was closed show too")
-        mc_layout.addWidget(self.mcforms_checkbox)
-        home = str(Path.home())
-        short = lambda p: str(p).replace(home, '~', 1)
-        logs = mcforms.find_directed_logs()
-        if logs:
-            found = "Reading:<br>" + "<br>".join(f"&nbsp;&nbsp;{short(p)}" for p in logs)
-        else:
-            found = "No JS8Call log (DIRECTED.TXT) found on this computer yet."
-        mc_info = QLabel(f"{found}<br>Extra or newer form files (.txt) go in:<br>"
-                         f"&nbsp;&nbsp;{short(mcforms.user_forms_dir())}")
-        mc_info.setWordWrap(True)
-        mc_info.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        mc_layout.addWidget(mc_info)
-        mc_group.setLayout(mc_layout)
+        mc_page.addWidget(self.mcforms_checkbox)
+        mc_page.addWidget(QLabel("JS8Call logs (DIRECTED.TXT):"))
+        self.logs_list = QListWidget()
+        self.logs_list.setToolTip("JS8Call writes every directed message it hears to DIRECTED.TXT. "
+                                  "Default: every JS8Call log in its usual place; a JS8Call started "
+                                  "with --rig-name keeps its own log, and that one is read too.")
+        self.logs_list.setTextElideMode(Qt.ElideMiddle)      # long paths: cut in the middle
+        self.logs_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._fit_rows(self.logs_list, 2)
+        logs_row = QHBoxLayout()
+        logs_row.addWidget(self.logs_list, 1)
+        logs_buttons = QVBoxLayout()
+        logs_buttons.setSpacing(4)
+        for text, slot in (("Add...", self.add_log), ("Remove", self.remove_log), ("Default", self.default_logs)):
+            btn = QPushButton(text)
+            btn.clicked.connect(slot)
+            logs_buttons.addWidget(btn)
+        logs_buttons.addStretch()
+        logs_row.addLayout(logs_buttons)
+        mc_page.addLayout(logs_row)
+        chosen_logs = self.settings.get('js8call_logs') or []
+        self._fill_logs(chosen_logs or [str(p) for p in mcforms.default_directed_logs()])
+        self.mcforms_dir = self._folder_row(
+            mc_page, "Extra or newer form files (.txt):",
+            self.settings.get('mcforms_dir') or '', mcforms.default_user_forms_dir())
         layout.addWidget(mc_group)
 
         # Winlink: Pat's own mailbox folders, and its Standard_Forms for the form viewers
         wl_group = QGroupBox("Winlink (Pat)")
-        wl_layout = QVBoxLayout()
-        wl_layout.setContentsMargins(10, 10, 10, 10)
+        wl_page = QVBoxLayout(wl_group)
+        wl_page.setSpacing(4)
         self.winlink_checkbox = QCheckBox("Show Winlink messages received by Pat")
         self.winlink_checkbox.setChecked(self.settings.get('winlink_enabled', True))
         self.winlink_checkbox.setToolTip("Reads Pat's in and archive mailbox folders; "
                                          "Pat's messages aren't changed")
-        wl_layout.addWidget(self.winlink_checkbox)
-        boxes = winlink.received_folders()
-        if boxes:
-            found = "Reading:<br>" + "<br>".join(f"&nbsp;&nbsp;{short(p)}" for p in boxes)
-        else:
-            found = f"No Pat mailbox found yet (looked in {short(winlink.mailbox_dir())})."
-        forms = winlink.forms_dir()
-        if winlink.catalog():
-            forms_text = f"Form viewers from:<br>&nbsp;&nbsp;{short(forms)}"
-        else:
-            forms_text = "Pat's Winlink forms aren't downloaded yet (in Pat: Forms, Update)."
-        wl_info = QLabel(f"{found}<br>{forms_text}")
-        wl_info.setWordWrap(True)
-        wl_info.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        wl_layout.addWidget(wl_info)
-        wl_group.setLayout(wl_layout)
+        wl_page.addWidget(self.winlink_checkbox)
+        self.pat_mailbox = self._folder_row(
+            wl_page, "Pat mailbox folder (its in and archive folders are read):",
+            self.settings.get('pat_mailbox_dir') or '', winlink.default_mailbox_dir())
+        self.pat_forms = self._folder_row(
+            wl_page, "Pat forms folder (Winlink Standard Forms):",
+            self.settings.get('pat_forms_dir') or '', winlink.default_forms_dir())
+        forms_tip = QLabel("If this folder is empty, download the forms in Pat: Forms, Update.")
+        forms_tip.setWordWrap(True)
+        forms_tip.setStyleSheet(f"color: {AppTheme.COLORS.get('status_gray', '#777777')};")
+        wl_page.addWidget(forms_tip)
         layout.addWidget(wl_group)
+        layout.addStretch()
+
 
         # Buttons
         btn_layout = QHBoxLayout()
@@ -484,6 +499,76 @@ class DirectoriesDialog(QDialog):
             self.file_layout.update()
         self.update_cancel_button()
 
+    def _folder_row(self, page, title, chosen, default):
+        """A box with a folder, a Change button and a Default button. Returns the line edit;
+        its 'default' property holds the usual folder."""
+        label = QLabel(title)
+        label.setWordWrap(True)
+        page.addWidget(label)
+        row = QHBoxLayout()
+        edit = QLineEdit(chosen or str(default))
+        edit.setReadOnly(True)
+        edit.setProperty('default', str(default))
+        edit.setToolTip(edit.text())
+        edit.textChanged.connect(edit.setToolTip)      # long paths are cut off: hover to read
+        row.addWidget(edit, 1)
+        change = QPushButton("Change")
+        change.clicked.connect(lambda: self._pick_folder(edit, title))
+        row.addWidget(change)
+        reset = QPushButton("Default")
+        reset.setToolTip(f"Use the usual folder: {default}")
+        reset.clicked.connect(lambda: edit.setText(str(default)))
+        row.addWidget(reset)
+        page.addLayout(row)
+        return edit
+
+    @staticmethod
+    def _fit_rows(widget, rows):
+        """Make a list just tall enough for this many rows."""
+        height = widget.fontMetrics().height() + 6
+        widget.setFixedHeight(rows * height + 2 * widget.frameWidth() + 4)
+
+    def _pick_folder(self, edit, title):
+        path = QFileDialog.getExistingDirectory(self, title, edit.text())
+        if path:
+            edit.setText(Path(path).as_posix())
+
+    @staticmethod
+    def _chosen(edit):
+        """'' when the usual folder is shown, so a moved default is still followed."""
+        text = edit.text().strip()
+        return '' if text == edit.property('default') else text
+
+    def _add_log_item(self, path):
+        """Shown with ~ for the home folder; the full path is kept on the item."""
+        path = str(path)
+        home = str(Path.home())
+        item = QListWidgetItem(path.replace(home, '~', 1) if path.startswith(home) else path)
+        item.setData(Qt.UserRole, path)
+        item.setToolTip(path)
+        self.logs_list.addItem(item)
+
+    def _fill_logs(self, logs):
+        self.logs_list.clear()
+        for path in logs:
+            self._add_log_item(path)
+
+    def add_log(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Choose JS8Call's DIRECTED.TXT", str(Path.home()),
+                                              "JS8Call log (DIRECTED.TXT *.TXT *.txt);;All files (*)")
+        if path and Path(path).as_posix() not in self._logs():
+            self._add_log_item(Path(path).as_posix())
+
+    def remove_log(self):
+        for item in self.logs_list.selectedItems():
+            self.logs_list.takeItem(self.logs_list.row(item))
+
+    def default_logs(self):
+        self._fill_logs(mcforms.default_directed_logs())
+
+    def _logs(self):
+        return [self.logs_list.item(i).data(Qt.UserRole) for i in range(self.logs_list.count())]
+
     def change_html_directory(self):
         path = QFileDialog.getExistingDirectory(self, "Select HTML Save Directory", self.html_path.text())
         if path:
@@ -498,6 +583,12 @@ class DirectoriesDialog(QDialog):
             'html_save_directory': self.html_path.text(),
             'mcforms_enabled': self.mcforms_checkbox.isChecked(),
             'winlink_enabled': self.winlink_checkbox.isChecked(),
+            # [] / '' = the usual place, so it is followed if it moves
+            'js8call_logs': ([] if self._logs() == [str(p) for p in mcforms.default_directed_logs()]
+                             else self._logs()),
+            'mcforms_dir': self._chosen(self.mcforms_dir),
+            'pat_mailbox_dir': self._chosen(self.pat_mailbox),
+            'pat_forms_dir': self._chosen(self.pat_forms),
         }
 
 
@@ -1262,6 +1353,13 @@ class FileViewerApp(QMainWindow):
         return folders
 
     # ------------------------------------------------------------------ Winlink (Pat)
+    def _apply_source_folders(self, settings):
+        """Point the MCForm and Winlink readers at the folders chosen in Folder Settings
+        (empty = the usual place)."""
+        mcforms.configure(settings.get('js8call_logs') or None, settings.get('mcforms_dir') or None)
+        winlink.configure(settings.get('pat_mailbox_dir') or None, settings.get('pat_forms_dir') or None)
+        refresh_winlink_filters()
+
     def _winlink_on(self):
         return self.load_settings().get('winlink_enabled', True)
 
@@ -1540,6 +1638,7 @@ class FileViewerApp(QMainWindow):
             self.selected_directories = new_settings['directories']
             self.update_directory_list()
             self.save_settings(new_settings)
+            self._apply_source_folders(self.load_settings())
             self.process_directory_files(self.selected_directories)
             self._setup_folder_watcher()
         elif not self.selected_directories:
@@ -1764,6 +1863,7 @@ class FileViewerApp(QMainWindow):
     def load_initial_settings(self):
         settings = self.load_settings()
         self.selected_directories = settings.get('directories', [])
+        self._apply_source_folders(settings)
         self._restore_window_layout(settings)
         os.makedirs(self.notes_dir, exist_ok=True)
         self.tag_manager = TagManager(self.notes_dir)
@@ -2572,13 +2672,10 @@ class FileViewerApp(QMainWindow):
                     c['filter_on'], AppTheme.readable_text_on(c['filter_on']), c['filter_on_hover']))
 
         is_mcform = has_file and mcforms.is_mcf(self.current_file_path or '')
-        is_winlink = has_file and winlink.is_b2f(self.current_file_path or '')
-        can_sign = has_file and not signed and not is_mcform and not is_winlink and bool(self.gpg_path)
+        can_sign = has_file and not signed and not is_mcform and bool(self.gpg_path)
         self.sign_button.setEnabled(can_sign)
         if is_mcform:
             self.sign_button.setToolTip("MCForms heard on JS8Call can't be signed here")
-        elif is_winlink:
-            self.sign_button.setToolTip("Winlink messages can't be signed here")
         elif not self.gpg_path:
             self.sign_button.setToolTip("Signing needs GnuPG (Gpg4win on Windows)")
         elif signed:

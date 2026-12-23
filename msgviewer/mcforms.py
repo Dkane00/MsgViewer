@@ -119,9 +119,25 @@ def _settings_base():
     return Path.home() / ('.config/msgviewer' if os.name != 'nt' else 'AppData/Roaming/MsgViewer')
 
 
-def user_forms_dir():
-    """Where the user's own form files go (next to settings.json)."""
+# Folders chosen in Folder Settings; None means the usual place (see configure())
+_chosen = {'logs': None, 'user_dir': None}
+
+
+def configure(logs=None, user_dir=None):
+    """Use the JS8Call logs and the extra-forms folder picked in Folder Settings.
+    None (or empty) means the usual place."""
+    _chosen['logs'] = [Path(p) for p in logs] if logs else None
+    _chosen['user_dir'] = Path(user_dir) if user_dir else None
+
+
+def default_user_forms_dir():
+    """The usual place for the user's own form files (next to settings.json)."""
     return _settings_base() / 'mcforms'
+
+
+def user_forms_dir():
+    """Where the user's own form files go."""
+    return _chosen['user_dir'] or default_user_forms_dir()
 
 
 def messages_dir():
@@ -137,9 +153,9 @@ def _forms_stamp():
     """Changes when a user form file is added, removed or edited."""
     folder = user_forms_dir()
     try:
-        return tuple(sorted((p.name, p.stat().st_mtime) for p in folder.glob('*.txt')))
+        return (str(folder),) + tuple(sorted((p.name, p.stat().st_mtime) for p in folder.glob('*.txt')))
     except OSError:
-        return ()
+        return (str(folder),)
 
 
 def catalog():
@@ -278,8 +294,16 @@ def decode(form, msg):
 # ---------------------------------------------------------------- JS8Call's log -> .mcf files
 
 def find_directed_logs():
-    """Every JS8Call DIRECTED.TXT on this computer. A JS8Call started with
-    --rig-name keeps its own folder ('JS8Call - subspace'), so all are read."""
+    """The JS8Call logs to read: the ones picked in Folder Settings, or else every
+    DIRECTED.TXT in the usual place."""
+    if _chosen['logs']:
+        return list(_chosen['logs'])
+    return default_directed_logs()
+
+
+def default_directed_logs():
+    """Every JS8Call DIRECTED.TXT in the usual place on this computer. A JS8Call started
+    with --rig-name keeps its own folder ('JS8Call - subspace'), so all are read."""
     home = Path.home()
     if sys.platform.startswith('win'):
         bases = [Path(os.environ.get('LOCALAPPDATA', home / 'AppData' / 'Local'))]

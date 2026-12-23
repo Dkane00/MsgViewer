@@ -11,6 +11,7 @@
 import os
 import shutil
 import subprocess
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -100,10 +101,21 @@ class PGPUtils:
 
     @staticmethod
     def verify_signature(file_path):
-        """Check a clear-signed file. Returns a SignatureResult."""
+        """Check a clear-signed file. Returns a SignatureResult. For a Winlink message
+        (.b2f) the signature is in the message text, so only the text is checked."""
         file_path = Path(file_path)
         if not PGPUtils.file_has_pgp_signature(file_path):
             return SignatureResult('unsigned', "Not signed")
+        if file_path.suffix.lower() == '.b2f':
+            import winlink
+            with tempfile.TemporaryDirectory() as tmp:
+                body = Path(tmp) / 'message.txt'
+                body.write_text(winlink.read_file(file_path).body, encoding='utf-8')
+                return PGPUtils._verify_plain(body)
+        return PGPUtils._verify_plain(file_path)
+
+    @staticmethod
+    def _verify_plain(file_path):
         gpg = PGPUtils.find_gpg()
         if not gpg:
             return SignatureResult('error', "GnuPG (gpg) not found: can't check the signature")
@@ -215,6 +227,8 @@ class PGPUtils:
         input_path, output_path = Path(input_path), Path(output_path)
         if input_path.resolve() == output_path.resolve():
             return False, "Save the signed copy under a different name than the original"
+        if input_path.suffix.lower() == '.b2f':
+            return PGPUtils._sign_winlink(input_path, output_path, key_id)
         cmd = [gpg, '--batch', '--yes', '--clearsign']
         if key_id:
             cmd += ['--local-user', key_id]
@@ -239,6 +253,27 @@ class PGPUtils:
             return False, "GnuPG says its folder has unsafe permissions (Linux/Mac: chmod 700 ~/.gnupg)"
         last = err.strip().splitlines()[-1] if err.strip() else "unknown error"
         return False, f"Signing failed: {last}"
+
+
+    @staticmethod
+    def _sign_winlink(input_path, output_path, key_id):
+        """Sign a Winlink message's text and save the whole message, still a Winlink
+        (.b2f) message with its attachments, as output_path."""
+        import winlink
+        data = input_path.read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            plain, signed = Path(tmp) / 'message.txt', Path(tmp) / 'message.asc'
+            plain.write_text(winlink.read_message(data).body, encoding='utf-8')
+            ok, message = PGPUtils.sign_file(plain, signed, key_id)
+            if not ok:
+                return ok, message
+            body = signed.read_text(encoding='utf-8')
+        try:
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_bytes(winlink.with_new_body(data, body))
+        except (OSError, ValueError) as e:
+            return False, f"Couldn't save the signed copy: {e}"
+        return True, f"Signed copy saved: {output_path.name}"
 
 
 class SignatureViewer(QDialog):

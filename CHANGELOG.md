@@ -331,3 +331,21 @@ Made on the `msgviewer-rename` branch (December 2026).
 - Each section has its own tick box: click it to tick everything in the section, or to
   untick it all when everything was already ticked. It shows half-filled when only some
   are ticked, and a count shows how many, e.g. "(2 of 8)".
+
+## Winlink signatures, and choosing the MCForm and Winlink folders
+
+- **Winlink messages can be checked and signed.** A Winlink message's PGP signature is in
+  its text, so View Signature (and the list colors) check the message text. **Sign**
+  saves a signed copy that is still a Winlink (.b2f) message, with its headers, form and
+  attachments kept (checked with Pat's own message reader); Pat's own messages are never
+  changed. The signature covers the message text only, not attachments or a form's XML.
+- **Folder Settings is one page** with sections for Message Folders (now a smaller list, just
+  big enough for the FLMsg and FLAMP folders, with its buttons beside it), HTML Save
+  Folder, MCForms (JS8Call) and Winlink (Pat).
+- **MCForms (JS8Call)**: the JS8Call logs to read can be chosen (Add, Remove, Default),
+  and so can the folder for extra form files.
+- **Winlink (Pat)**: Pat's mailbox folder and forms folder can be chosen. The mailbox
+  folder can be Pat's mailbox, one callsign's folder, or an in/archive folder itself.
+- Every folder starts where JS8Call and Pat keep things unless changed; **Default** puts
+  it back, and a folder left at its default follows that place if it moves. Changing
+  the forms folder updates the Winlink (Pat) section in Filters.

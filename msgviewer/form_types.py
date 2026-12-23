@@ -49,6 +49,18 @@ FILTER_GROUPS = [
 ]
 FILTER_FORM_TYPES = [name for _, names in FILTER_GROUPS for name in names]
 
+
+def refresh_winlink_filters():
+    """Rebuild the Winlink (Pat) names after the Pat forms folder changes. The lists are
+    changed in place, so modules that imported them see the new names."""
+    for i, (group, _) in enumerate(FILTER_GROUPS):
+        if group == 'Winlink (Pat)':
+            FILTER_GROUPS[i] = (group, winlink.filter_names())
+    FILTER_FORM_TYPES[:] = [name for _, names in FILTER_GROUPS for name in names]
+    for name in winlink.filter_names():
+        FILTER_TOOLTIPS.setdefault(name, 'Winlink form messages using the forms in Pat\'s "'
+                                   + name.split(': ', 1)[-1] + '" folder')
+
 # Hover text for form types whose name doesn't say enough
 FILTER_TOOLTIPS = dict(mcforms.FILTER_TOOLTIPS)
 FILTER_TOOLTIPS.update({

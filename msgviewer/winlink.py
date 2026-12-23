@@ -50,21 +50,47 @@ def pat_data_dir():
     return Path(base) / 'pat'
 
 
-def mailbox_dir():
+# Folders chosen in Folder Settings; None means Pat's usual place (see configure())
+_chosen = {'mailbox': None, 'forms': None}
+
+
+def configure(mailbox=None, forms=None):
+    """Use the Pat mailbox and forms folders picked in Folder Settings. None (or empty)
+    means Pat's usual place."""
+    _chosen['mailbox'] = Path(mailbox) if mailbox else None
+    _chosen['forms'] = Path(forms) if forms else None
+
+
+def default_mailbox_dir():
     return pat_data_dir() / 'mailbox'
 
 
-def forms_dir():
+def default_forms_dir():
     return pat_data_dir() / 'Standard_Forms'
 
 
+def mailbox_dir():
+    return _chosen['mailbox'] or default_mailbox_dir()
+
+
+def forms_dir():
+    return _chosen['forms'] or default_forms_dir()
+
+
 def received_folders():
-    """Every folder that holds received messages: in/ and archive/ for each callsign."""
+    """Every folder that holds received messages: in/ and archive/ for each callsign.
+    The mailbox folder may also be picked one level down (a callsign's folder) or be an
+    in/ or archive/ folder itself."""
     root = mailbox_dir()
     if not root.is_dir():
         return []
-    found = []
-    for box in sorted(p for p in root.iterdir() if p.is_dir()):
+    if root.name.lower() in RECEIVED_FOLDERS:
+        return [root]
+    # in/ and archive/ right here (a callsign's folder, or the old Pat layout, which can
+    # sit empty next to the callsign folders), then those of each callsign folder
+    found = [root / name for name in RECEIVED_FOLDERS if (root / name).is_dir()]
+    skip = set(RECEIVED_FOLDERS) | {'out', 'sent'}
+    for box in sorted(p for p in root.iterdir() if p.is_dir() and p.name.lower() not in skip):
         for name in RECEIVED_FOLDERS:
             folder = box / name
             if folder.is_dir():
@@ -151,6 +177,40 @@ def read_message(data):
 
 def read_file(path):
     return read_message(Path(path).read_bytes())
+
+
+def with_new_body(data, body_text):
+    """A copy of a .b2f message (bytes) with its body replaced by body_text: the headers
+    and attachments are kept, the Body: length is updated. Used to save a signed copy."""
+    sep = b'\r\n\r\n'
+    head, found, rest = data.partition(sep)
+    if not found:
+        raise ValueError("not a Winlink message (no end of headers)")
+    old_len = 0
+    lines = head.split(b'\r\n')
+    for line in lines:
+        if line.lower().startswith(b'body:'):
+            try:
+                old_len = int(line.split(b':', 1)[1].strip() or 0)
+            except ValueError:
+                pass
+    try:
+        new_body = body_text.replace('\r\n', '\n').replace('\n', '\r\n').encode('iso-8859-1')
+        charset = None
+    except UnicodeEncodeError:
+        new_body = body_text.replace('\r\n', '\n').replace('\n', '\r\n').encode('utf-8')
+        charset = b'Content-Type: text/plain; charset=UTF-8'
+    out = []
+    for line in lines:
+        key = line.split(b':', 1)[0].strip().lower()
+        if key == b'body':
+            line = b'Body: %d' % len(new_body)
+        elif key == b'content-type' and charset:
+            line, charset = charset, None
+        out.append(line)
+    if charset:
+        out.append(charset)
+    return b'\r\n'.join(out) + sep + new_body + rest[old_len:]
 
 
 def read_form(xml_data):
