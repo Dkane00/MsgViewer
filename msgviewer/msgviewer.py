@@ -428,7 +428,7 @@ class DirectoriesDialog(QDialog):
         short = lambda p: str(p).replace(home, '~', 1)
 
         # MCForms: read from JS8Call's own log(s) of directed messages
-        mc_group = QGroupBox("MCForms (JS8Call)")
+        mc_group = QGroupBox("MCForms (JS8Spotter)")
         mc_page = QVBoxLayout(mc_group)
         mc_page.setSpacing(4)
         self.mcforms_checkbox = QCheckBox("Show MCForms heard by JS8Call")

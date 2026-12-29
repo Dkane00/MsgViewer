@@ -43,7 +43,7 @@ FILTER_GROUPS = [
     ('MARS', ['MARS Daily', 'MARS IN/EEI', 'MARS Net', 'MARS Army', 'MARS Message']),
     ('Weather', ['Hurricane Report', 'Severe Weather', 'Storm Report']),
     ('CAP / RAFAC', ['CAP 105', 'CAP 110', 'RAFAC F126']),
-    ('MCForms (JS8Call)', mcforms.FILTER_NAMES),
+    ('MCForms (JS8Spotter)', mcforms.FILTER_NAMES),
     # From the folders of Pat's Standard_Forms, so it follows Pat's form updates
     ('Winlink (Pat)', winlink.filter_names()),
 ]

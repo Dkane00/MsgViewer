@@ -11,7 +11,7 @@ from sidebar import Popout
 ITEMS = [
     ('AmRRON', 'AmRRON / Custom'),
     ('MAGNET', 'MAGNET'),
-    ('MCForms', 'MCForms (JS8Call)'),
+    ('MCForms', 'MCForms (JS8Spotter)'),
     ('Winlink', 'Winlink (Pat)'),
 ]
 

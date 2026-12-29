@@ -286,10 +286,10 @@ class HelpPopout(Popout):
 class AboutPopout(Popout):
     """Opens beside About: what MsgViewer is, the version in use, and its GitHub page."""
 
-    TEXT = ("MsgViewer gathers the radio messages you receive (FLMsg, FLAMP, MCForms, "
-            "MAGNET and Winlink) into one window.\n\n"
-            "Created by KD9DSS as FLMsgViewer, with updates by W6MZT. "
-            "Free software under the GPL-3.0 license.")
+    TEXT = ("MsgViewer gathers the radio messages you receive (FLMsg, FLAMP, MCForms "
+            "and Winlink) into one window.\n\n"
+            "Created by KD9DSS as FLMsgViewer; updated and renamed MsgViewer by W6MZT "
+            "when its functionality was expanded. Free software under the GPL-3.0 license.")
 
     def __init__(self, version, button_style, open_github, parent=None):
         super().__init__(parent)
