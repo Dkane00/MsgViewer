@@ -39,6 +39,12 @@ The MCForm form files in `msgviewer/mcform_files/` are the ones that ship with
 **JS8Spotter** MCForms by **KF7MIX** (kf7mix.com) and the **SitRepNet** forms by
 **KN4AM** (SitRepNet.com) and others. Each file keeps its makers' notes.
 
+## Fonts
+
+The message list is shown in **DejaVu Sans** (`msgviewer/fonts/`), copyright Bitstream,
+Inc. (Bitstream Vera) with DejaVu's changes in the public domain. Its license is in
+`msgviewer/fonts/LICENSE-DejaVu.txt`.
+
 ## Changes in this version
 
 User-interface updates and bug fixes by **W6MZT**, made with the help of

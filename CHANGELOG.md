@@ -402,3 +402,5 @@ Made on the `msgviewer-rename` branch (December 2026).
   The panel also shows the version in use and when updates were last checked.
 - The Theme Manager's theme list is easier to read: text is two points larger than the
   system font, rows have a little more room, and built-in themes are no longer in italics.
+- The message list uses **DejaVu Sans**, shipped with MsgViewer (`msgviewer/fonts/`, with
+  its license) so it looks the same on every system. Saved column widths are widened to fit.

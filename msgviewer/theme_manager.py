@@ -31,7 +31,7 @@ from PyQt5.QtWidgets import (
     QPushButton, QStyledItemDelegate, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 )
 
-from app_theme import AppTheme
+from app_theme import AppTheme, use_message_list_font
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILE_FORMAT = "MsgViewer theme"
@@ -96,6 +96,7 @@ class ThemePreview(QFrame):
         search_row.addWidget(self.count)
         lp.addLayout(search_row)
         self.tree = QTreeWidget()
+        use_message_list_font(self.tree)
         self.tree.setHeaderLabels(["Received", "Subject", "From"])
         self.tree.setRootIsDecorated(False)
         self.tree.setIconSize(QSize(32, 14))   # as in the main window

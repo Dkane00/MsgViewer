@@ -16,6 +16,26 @@ def complete(c):
     return c
 
 
+MESSAGE_LIST_FONT = 'DejaVu Sans'   # shipped in fonts/, so it's the same on every system
+_bundled_fonts_loaded = False
+
+
+def use_message_list_font(tree):
+    """Show a message list (rows and headings) in the bundled font, at the system's size.
+    If the font files can't be loaded, Qt uses an installed copy or the system font."""
+    global _bundled_fonts_loaded
+    from PyQt5.QtGui import QFontDatabase
+    if not _bundled_fonts_loaded:
+        folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
+        for name in ('DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'):
+            QFontDatabase.addApplicationFont(os.path.join(folder, name))
+        _bundled_fonts_loaded = True
+    font = tree.font()
+    font.setFamily(MESSAGE_LIST_FONT)
+    tree.setFont(font)
+    tree.header().setFont(font)   # a styled heading doesn't follow by itself
+
+
 class AppTheme:
     """Colors for the whole app.
 

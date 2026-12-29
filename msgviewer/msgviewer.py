@@ -18,7 +18,7 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt, QTimer, QDate, QByteArray, QSize, QFileSystemWatcher
 import unicodedata
 from PyQt5.QtGui import QFont, QFontMetrics, QPalette, QColor, QIcon, QBrush, QTextCursor, QPixmap
-from app_theme import AppTheme
+from app_theme import AppTheme, use_message_list_font
 from note_dialog import NoteDialog
 from filter_dialog import FilterDialog
 from file_processor import FileProcessor
@@ -962,6 +962,7 @@ class FileViewerApp(QMainWindow):
         search_row.addWidget(self.list_count_label)
         self.left_frame_layout.addLayout(search_row)
         self.file_treeview = QTreeWidget()
+        use_message_list_font(self.file_treeview)
         self.file_treeview.setColumnCount(len(self.LIST_HEADERS))
         self.file_treeview.setHeaderLabels(self.LIST_HEADERS)
         self.file_treeview.setRootIsDecorated(False)   # no tree branch lines; it's a flat list
@@ -1276,8 +1277,8 @@ class FileViewerApp(QMainWindow):
         self._apply_search_filter()
 
     def _set_default_column_widths(self):
-        for col, width in ((self.COL_RECEIVED, 140), (self.COL_FROM, 110), (self.COL_SUBJECT, 340),
-                           (self.COL_DTG, 135), (self.COL_PREC, 95), (self.COL_FORM, 105)):
+        for col, width in ((self.COL_RECEIVED, 155), (self.COL_FROM, 110), (self.COL_SUBJECT, 340),
+                           (self.COL_DTG, 155), (self.COL_PREC, 95), (self.COL_FORM, 125)):
             self.file_treeview.setColumnWidth(col, width)
 
     def _fit_short_columns(self):
@@ -2009,6 +2010,7 @@ class FileViewerApp(QMainWindow):
             # size of message vs note while the note is open (even if it's hidden right now)
             'note_split_sizes': self.content_splitter.sizes() if self.note_panel_open else self._note_open_sizes,
             'list_header_state': to_text(self.file_treeview.header().saveState()),
+            'list_font_family': self.file_treeview.font().family(),
             'list_font_points': self.file_treeview.font().pointSizeF(),
         })
 
@@ -2031,21 +2033,27 @@ class FileViewerApp(QMainWindow):
             if settings.get('list_header_state'):
                 self.file_treeview.header().restoreState(from_text(settings['list_header_state']))
                 self._auto_size_columns = False  # keep the user's own column widths
-                self._scale_columns_to_font(settings.get('list_font_points'))
+                self._scale_columns_to_font(settings.get('list_font_family'),
+                                            settings.get('list_font_points'))
         except Exception as e:
             print(f"Could not restore window layout: {e}")
 
-    def _scale_columns_to_font(self, saved_points):
-        """Widen (or narrow) saved column widths when the list's text size has changed
-        since they were saved, so what fitted before still fits."""
-        font = self.file_treeview.font()
-        if not saved_points or saved_points <= 0 or saved_points == font.pointSizeF():
-            return
+    def _scale_columns_to_font(self, saved_family, saved_points):
+        """Widen (or narrow) saved column widths when the list's font has changed since
+        they were saved, so what fitted before still fits."""
+        font = QFont(self.file_treeview.font())
         old_font = QFont(font)
-        old_font.setPointSizeF(saved_points)
+        # Nothing recorded: the widths were made with the system's own font
+        old_font.setFamily(saved_family or QApplication.font().family())
+        if saved_points and saved_points > 0:
+            old_font.setPointSizeF(saved_points)
+        font.setBold(True)       # new messages are bold, the widest a row gets
+        old_font.setBold(True)
         sample = "2026-12-28 17:30 AmRRON Intelligence Brief"
         ratio = (QFontMetrics(font).horizontalAdvance(sample)
                  / QFontMetrics(old_font).horizontalAdvance(sample))
+        if ratio == 1:
+            return
         header = self.file_treeview.header()
         for col in range(len(self.LIST_HEADERS)):
             header.resizeSection(col, round(header.sectionSize(col) * ratio))
