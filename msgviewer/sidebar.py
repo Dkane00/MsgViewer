@@ -4,7 +4,7 @@ import os
 
 from PyQt5.QtCore import Qt, QTimer, QDateTime, QLocale, QPoint, QPointF, QRectF, QSize
 from PyQt5.QtGui import QPixmap, QIcon, QColor, QPainter, QPainterPath, QPen
-from PyQt5.QtWidgets import (QFrame, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QToolButton,
+from PyQt5.QtWidgets import (QFrame, QWidget, QVBoxLayout, QLabel, QToolButton,
                              QPushButton, QCheckBox)
 
 from app_theme import AppTheme
