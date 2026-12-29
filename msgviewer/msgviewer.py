@@ -24,7 +24,7 @@ from filter_dialog import FilterDialog
 from file_processor import FileProcessor
 from parser import Parser
 from tag_manager import TagManager
-from theme_manager import ThemeManagerDialog, OneLineRowDelegate, use_list_font, LIST_EXTRA_POINTS
+from theme_manager import ThemeManagerDialog
 from sidebar import Sidebar, SettingsPopout, UpdatePopout
 from seen_messages import SeenMessages
 from signature_results import SignatureResults
@@ -220,6 +220,16 @@ def saved_theme_choice():
             return AppTheme.resolve(json.load(f))
     except Exception:
         return 'Auto', None
+
+
+class OneLineRowDelegate(QStyledItemDelegate):
+    """Makes every message-list row exactly one line of text tall, with or without an
+    icon. (The list gives all rows the height of the top row, so one taller row, e.g. one
+    with an icon, used to make the whole list look double-spaced after sorting.)"""
+    def sizeHint(self, option, index):
+        size = super().sizeHint(option, index)
+        size.setHeight(option.fontMetrics.height())
+        return size
 
 
 class OrphanedNotesDialog(QDialog):
@@ -952,7 +962,6 @@ class FileViewerApp(QMainWindow):
         search_row.addWidget(self.list_count_label)
         self.left_frame_layout.addLayout(search_row)
         self.file_treeview = QTreeWidget()
-        use_list_font(self.file_treeview)
         self.file_treeview.setColumnCount(len(self.LIST_HEADERS))
         self.file_treeview.setHeaderLabels(self.LIST_HEADERS)
         self.file_treeview.setRootIsDecorated(False)   # no tree branch lines; it's a flat list
@@ -2030,9 +2039,7 @@ class FileViewerApp(QMainWindow):
         """Widen (or narrow) saved column widths when the list's text size has changed
         since they were saved, so what fitted before still fits."""
         font = self.file_treeview.font()
-        # Widths saved before the size was recorded were made with the system's own size
-        saved_points = saved_points or font.pointSizeF() - LIST_EXTRA_POINTS
-        if saved_points <= 0 or saved_points == font.pointSizeF():
+        if not saved_points or saved_points <= 0 or saved_points == font.pointSizeF():
             return
         old_font = QFont(font)
         old_font.setPointSizeF(saved_points)
