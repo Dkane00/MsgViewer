@@ -873,8 +873,7 @@ class FileViewerApp(QMainWindow):
         self.text_content.customContextMenuRequested.connect(self._create_context_menu)
 
     def _create_sidebar(self):
-        self.sidebar = Sidebar(self.load_settings().get('sidebar_hidden', False),
-                               lambda hidden: self.save_settings({'sidebar_hidden': hidden}))
+        self.sidebar = Sidebar()
         self.directories_button = self.sidebar.add_button(
             'folders', "Folders",
             "Folder Settings: message folders, automatic folder checking, MCForms and Winlink",

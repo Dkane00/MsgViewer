@@ -393,8 +393,7 @@ Made on the `msgviewer-rename` branch (December 2026).
 
 - A **sidebar** down the left side of the window replaces the **Settings** button and its
   menu. At the top are the application icon, the computer's local time and, smaller and
-  dimmer, the UTC time on a 24-hour clock. An arrow under the clocks hides or shows the
-  sidebar.
+  dimmer, the UTC time on a 24-hour clock.
 - Its buttons are icons with a short name under them: **Folders** (Folder Settings),
   **Themes** (Theme Manager) and **Settings**.
 - The **Automatic folder checking** tick box moved into Folder Settings.

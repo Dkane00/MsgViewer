@@ -1,6 +1,5 @@
 """The sidebar down the left side of the main window: the application icon, a local
-and a UTC clock, an arrow that hides or shows the sidebar, and desktop-style buttons
-(an icon with a short name under it)."""
+and a UTC clock, and desktop-style buttons (an icon with a short name under it)."""
 import os
 
 from PyQt5.QtCore import Qt, QTimer, QDateTime, QLocale, QPoint, QPointF, QRectF, QSize
@@ -95,20 +94,14 @@ def icon_button(name, text, tooltip, slot):
 
 
 class Sidebar(QFrame):
-    def __init__(self, hidden=False, on_hidden_changed=None, parent=None):
+    def __init__(self, parent=None):
         super().__init__(parent)
         c = AppTheme.COLORS
-        self._on_hidden_changed = on_hidden_changed
         self.setObjectName("sidebar")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(3, 6, 3, 6)
         layout.setSpacing(2)
 
-        # Everything that the arrow hides
-        self.top = QWidget()
-        top = QVBoxLayout(self.top)
-        top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(2)
         self.icon_label = QLabel()
         self.icon_label.setAlignment(Qt.AlignCenter)
         ratio = self.devicePixelRatioF()
@@ -118,7 +111,7 @@ class Sidebar(QFrame):
                                    Qt.KeepAspectRatio, Qt.SmoothTransformation)
             pixmap.setDevicePixelRatio(ratio)
             self.icon_label.setPixmap(pixmap)
-        top.addWidget(self.icon_label)
+        layout.addWidget(self.icon_label)
 
         # Local time in the computer's own format; UTC always 24-hour, smaller and dimmer
         base = self.font().pointSizeF()
@@ -127,21 +120,8 @@ class Sidebar(QFrame):
         self.local_clock.setToolTip("Local time")
         self.utc_clock = self._clock_label(base * 0.9, c['muted'], bold=False)
         self.utc_clock.setToolTip("UTC (24-hour)")
-        top.addWidget(self.local_clock)
-        top.addWidget(self.utc_clock)
-        layout.addWidget(self.top)
-
-        self.arrow_button = QToolButton()
-        self.arrow_button.setCursor(Qt.PointingHandCursor)
-        self.arrow_button.setStyleSheet(f"""
-            QToolButton {{ background: transparent; color: {c['fg']}; border: 1px solid {c['border']};
-                           border-radius: 4px; padding: 0 6px; }}
-            QToolButton:hover {{ border: 1px solid {c['primary']}; background: {c['toggle_hover']}; }}
-        """)
-        self.arrow_button.clicked.connect(lambda _checked=False: self.set_hidden(not self.hidden))
-        arrow_row = QHBoxLayout()
-        arrow_row.addWidget(self.arrow_button, 0, Qt.AlignHCenter)
-        layout.addLayout(arrow_row)
+        layout.addWidget(self.local_clock)
+        layout.addWidget(self.utc_clock)
 
         self.buttons = QWidget()
         self._buttons_layout = QVBoxLayout(self.buttons)
@@ -159,8 +139,6 @@ class Sidebar(QFrame):
         self._clock_timer.timeout.connect(self.update_clocks)
         self._clock_timer.start(1000)
         self.update_clocks()
-        self.hidden = hidden
-        self._apply_hidden()
 
     def _clock_label(self, size, color, bold):
         label = QLabel()
@@ -186,20 +164,6 @@ class Sidebar(QFrame):
         width = max(b.sizeHint().width() for b in buttons)
         for b in buttons:
             b.setMinimumWidth(width)
-
-    def set_hidden(self, hidden):
-        self.hidden = hidden
-        self._apply_hidden()
-        if self._on_hidden_changed:
-            self._on_hidden_changed(hidden)
-
-    def _apply_hidden(self):
-        """Hidden: only a narrow strip with the arrow is left."""
-        self.top.setVisible(not self.hidden)
-        self.buttons.setVisible(not self.hidden)
-        self.arrow_button.setText("▶" if self.hidden else "◀")
-        self.arrow_button.setToolTip("Show the sidebar" if self.hidden else "Hide the sidebar")
-        self.layout().setContentsMargins(1 if self.hidden else 3, 6, 1 if self.hidden else 3, 6)
 
 
 class Popout(QFrame):
