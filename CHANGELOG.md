@@ -1,6 +1,10 @@
 # Changelog
 
-**Current version: 4.0.1**
+**Current version: 4.1.0**
+
+4.1.0 added easy installing and updating: installers for Linux and Windows, Check for
+Updates with one-click updating, and notes kept outside the program folder (the last
+section below).
 
 4.0.1 added MCForms from JS8Call, the MAGNET custom forms, Winlink messages from Pat,
 folding sections in Filters, and Winlink signatures with settable MCForm and Winlink
@@ -353,3 +357,32 @@ Made on the `msgviewer-rename` branch (December 2026).
 - Every folder starts where JS8Call and Pat keep things unless changed; **Default** puts
   it back, and a folder left at its default follows that place if it moves. Changing
   the forms folder updates the Winlink (Pat) section in Filters.
+
+## Easy installing and updating
+
+- **Installers.** Linux: one command (`curl ... install.sh | bash`), or `bash install.sh`
+  in an unpacked download. It installs Python 3, PyQt5 and GnuPG with the system's
+  package manager (apt, dnf, pacman or zypper) if they are missing, puts MsgViewer in
+  `~/.local/share/msgviewer`, and adds a menu entry, a desktop icon and a `msgviewer`
+  command. Windows: one PowerShell command (`irm ... install.ps1 | iex`), or double-click
+  `install-windows.bat` in an unpacked download. It installs Python with winget if it is
+  missing, gives MsgViewer its own Python with PyQt5 in `%LOCALAPPDATA%\MsgViewer`, adds
+  Start menu and desktop shortcuts, and offers to install Gpg4win. Running either
+  installer again updates MsgViewer; `--uninstall` (`-Uninstall` on Windows) removes it.
+- **Check for Updates** in the Settings menu asks GitHub for the newest release. A copy
+  set up by an installer can update itself (**Update Now**): it downloads the new
+  version, swaps it in and restarts. Other copies (e.g. a git checkout) are never
+  changed; they offer the download page instead. **Skip This Version** stops the
+  reminder for that version.
+- **Check for Updates at Startup** (Settings menu, on by default) checks at most once a
+  day and says nothing unless there is a new version.
+- **Notes and tags moved to the settings folder** (`~/.config/msgviewer/MyNotesAnnotations`,
+  or `AppData\Roaming\MsgViewer\MyNotesAnnotations` on Windows), so updates can't lose
+  them. The default **Save to HTML** folder is now `Documents/MsgViewer Saved HTML`.
+  The first time 4.1.0 starts, it copies notes, tags and saved pages from the program
+  folder (or from an old FLMsgViewer folder); the old copies are left as a backup.
+- **Updating from 4.0.1 or older:** copy the new version's files into the old version's
+  folder and run the installer there. It moves the notes, tags and saved HTML pages
+  from that folder (whichever layout it has) to the settings folder, and says the old
+  folder can be deleted. (`msgviewer.py --move-data-from FOLDER...` does the moving; the
+  installers use it.)

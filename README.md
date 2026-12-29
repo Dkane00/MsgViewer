@@ -58,27 +58,95 @@ Each source can be turned on or off, and its folders chosen, in
 Full credits are in [CREDITS.md](CREDITS.md), and what changed is in
 [CHANGELOG.md](CHANGELOG.md).
 
-## Licence
+## License
 
 MsgViewer is free software under the **GNU General Public License, version 3**
 (GPL-3.0), with Rich Whittington (KD9DSS) as the original creator. See [LICENSE](LICENSE).
 
-## Running it
+## Installing
 
-You need Python 3.8 or newer and PyQt5. GnuPG (`gpg`) is needed only for
-checking and signing PGP signatures. FLMsg, FLAMP, JS8Call and Pat are only needed
-for the messages they receive; MsgViewer looks in their usual folders.
+### Linux (Debian, Ubuntu, Mint, Raspberry Pi OS, Fedora, Arch, openSUSE)
 
-Linux (Debian, Ubuntu, Mint):
+Open a terminal and paste this one line:
 
 ```bash
-sudo apt install python3 python3-pyqt5 gnupg
-cd msgviewer
-python3 msgviewer.py
+curl -fsSL https://raw.githubusercontent.com/Dkane00/MsgViewer/main/install.sh | bash
 ```
 
-Windows: install Python, run `pip install PyQt5`, then in the `msgviewer`
-folder run `python msgviewer.py`. Gpg4win provides GnuPG.
+It asks for your password if Python 3, PyQt5 or GnuPG need installing, then puts
+MsgViewer in your applications menu (Ham Radio), on your desktop, and makes a
+`msgviewer` command.
+
+Prefer to look before you run? Download the **Source code (zip or tar.gz)** from the
+[latest release](https://github.com/Dkane00/MsgViewer/releases/latest), unpack it, and
+in that folder run:
+
+```bash
+bash install.sh
+```
+
+### Windows 10 and 11
+
+Open **PowerShell** (Start menu, type PowerShell) and paste this one line:
+
+```powershell
+irm https://raw.githubusercontent.com/Dkane00/MsgViewer/main/install.ps1 | iex
+```
+
+It installs Python if you don't have it, sets MsgViewer up with its own copy of PyQt5,
+adds Start menu and desktop shortcuts, and offers to install Gpg4win (needed only for
+PGP signatures).
+
+Or download the **Source code (zip)** from the
+[latest release](https://github.com/Dkane00/MsgViewer/releases/latest), unpack it, and
+double-click **install-windows.bat**.
+
+### Updating from version 4.0.1 or older
+
+Versions before 4.1.0 can't update themselves, so do this once:
+
+1. Download the **Source code** (zip on Windows, tar.gz or zip on Linux) from the
+   [latest release](https://github.com/Dkane00/MsgViewer/releases/latest) and unpack it.
+2. Copy **everything inside** the unpacked `MsgViewer-4.x.x` folder into the folder
+   that holds your current MsgViewer (the one with the `msgviewer` folder or
+   `msgviewer.py` in it). Choose **Replace** / **Yes to all** when asked.
+3. In that folder, run the installer: on Linux open a terminal there and run
+   `bash install.sh`; on Windows double-click **install-windows.bat**.
+
+The installer sets up the new version, moves your notes, tags and saved HTML pages to
+the settings folder, and adds new menu and desktop shortcuts. Your old folder is then
+no longer used: start MsgViewer from the new shortcut, and delete the old folder (and
+any shortcuts you made to it) once you're happy. From then on MsgViewer updates itself.
+
+### Updating (4.1.0 and newer)
+
+MsgViewer checks for a new version once a day (turn this off in the **Settings** menu,
+or check any time with **Settings ▸ Check for Updates**). Click **Update Now** and it
+updates itself and restarts. Running the installer again also updates it. Your settings,
+notes and tags are kept: they are stored in your settings folder
+(`~/.config/msgviewer`, or `AppData\Roaming\MsgViewer` on Windows), not with the program.
+
+### Removing
+
+Linux:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Dkane00/MsgViewer/main/install.sh | bash -s -- --uninstall
+```
+
+Windows: in PowerShell, in the unpacked download's folder, run
+`powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall`.
+
+Your settings, notes and tags are left in place.
+
+### Running without installing
+
+You need Python 3.8 or newer and PyQt5 (GnuPG only for PGP signatures). In the
+`msgviewer` folder run `python3 msgviewer.py` (`python msgviewer.py` on Windows). A copy
+run this way can't update itself; Check for Updates opens the download page instead.
+
+FLMsg, FLAMP, JS8Call and Pat are only needed for the messages they receive;
+MsgViewer looks in their usual folders.
 
 ## Upgrading from FLMsgViewer
 
@@ -88,16 +156,16 @@ The first time MsgViewer starts, it:
 - copies your **settings** (message folders, theme, window layout, which messages
   you have opened) from the old FLMsgViewer settings folder;
 - copies your **notes and tags** from the old program folder (`flmsgviewer3_8_Share`
-  or similar) into the new `msgviewer` folder;
-- moves the **Save to HTML** folder to `msgviewer/Saved_HTML` if it was the old
-  program folder's `Saved_HTML`, and copies any pages saved there.
+  or similar, looked for in your home, Documents, Downloads and Desktop folders) into
+  the settings folder;
+- moves the **Save to HTML** folder to `Documents/MsgViewer Saved HTML` if it was the
+  old program folder's `Saved_HTML`, and copies any pages saved there.
 
 The status bar says what was copied. Nothing in the old folders is changed or
 deleted, so they stay as a backup; delete them yourself once you're happy.
 
-Not carried over: **desktop and menu shortcuts**. They still point at the old
-folder and the old file name (`flmsgviewer.py`), so make new ones that run
-`msgviewer.py` in the `msgviewer` folder.
+Your old **desktop and menu shortcuts** still point at the old folder and the old
+file name (`flmsgviewer.py`): delete them, since the installer makes new ones.
 
 ## User manual
 

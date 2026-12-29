@@ -33,12 +33,14 @@ from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_t
 import flmsg_forms
 import mcforms
 import winlink
+import updater
 from pgp_utils import PGPUtils, SignatureViewer
 import re
 import webbrowser
 
-APP_VERSION = "4.0.1"
+APP_VERSION = "4.1.0"
 APP_NAME = "MsgViewer"   # formerly FLMsgViewer (original program by Rich Whittington (KD9DSS))
+updater.USER_AGENT = f"{APP_NAME}/{APP_VERSION}"
 
 
 def _settings_dir(name):
@@ -86,19 +88,57 @@ def _notes_are_empty(notes_dir):
         return False   # unreadable tags file: leave the folder alone
 
 
-def upgrade_from_flmsgviewer(program_dir):
-    """Carry an FLMsgViewer user's notes, tags and saved HTML over to MsgViewer.
+def notes_dir():
+    """Where notes and tags are kept: MyNotesAnnotations in the settings folder.
 
-    MsgViewer was called FLMsgViewer, and its program folder was flmsgviewer3_8_Share.
-    The settings folder is copied by config_dir(); this handles what lives in the old
-    program folder:
-    - notes and tags (MyNotesAnnotations) are copied into this program folder, if it
-      has none yet;
-    - if the "Save to HTML" folder is the old program folder's Saved_HTML, it is moved to
-      this program folder's Saved_HTML, and any pages saved there are copied across.
-    The old folder is never changed, so it stays as a backup. The old program folder is
-    found from the saved HTML folder in the settings (it sits inside it), or as an old
-    folder next to this one. Returns a list of short messages for the status bar.
+    They used to live in the program folder, but an update replaces that folder, so
+    since 4.1.0 they are kept with the settings instead.
+    """
+    return config_dir() / "MyNotesAnnotations"
+
+
+def default_html_dir():
+    """Default "Save to HTML" folder: Documents/MsgViewer Saved HTML (or in the home folder)."""
+    docs = Path.home() / "Documents"
+    return (docs if docs.is_dir() else Path.home()) / "MsgViewer Saved HTML"
+
+
+def temp_form_path():
+    """The scratch page View Form opens in the browser (kept out of the program folder)."""
+    folder = config_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    return str(folder / "temp_form.html")
+
+
+def _copy_new_files(src, dst):
+    """Copy every file in src into dst that dst doesn't have yet. Returns how many."""
+    copied = 0
+    dst.mkdir(parents=True, exist_ok=True)
+    for f in src.rglob("*"):
+        target = dst / f.relative_to(src)
+        if f.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+        elif not target.exists():
+            shutil.copy2(f, target)
+            copied += 1
+    return copied
+
+
+def move_user_data(program_dir, old_dirs=()):
+    """Bring notes, tags and saved HTML pages from older program folders to where they
+    are kept now (see notes_dir() and default_html_dir()), so updates can't lose them.
+
+    Looks in, most likely first:
+    - this program folder (MsgViewer 4.0.x kept MyNotesAnnotations and Saved_HTML here);
+    - old_dirs: folders the installer names (the folder it was run from, where the
+      user put the new version over the old one);
+    - the old FLMsgViewer program folder (flmsgviewer3_8_Share or similar), found from
+      the saved HTML folder in the settings, next to this folder, or in the home,
+      Documents, Downloads or Desktop folder.
+    Notes are copied only if there are none in the new place yet. If the "Save to HTML"
+    folder setting points into one of those program folders, its pages are copied to the
+    new default folder and the setting is changed to it. Old folders are never changed,
+    so they stay as a backup. Returns a list of short messages for the status bar.
     """
     program_dir = Path(program_dir).resolve()
     done = []
@@ -108,55 +148,65 @@ def upgrade_from_flmsgviewer(program_dir):
     except (OSError, ValueError):
         settings = {}
 
-    # Where the old program folder may be, most likely first
-    candidates = []
+    candidates = [program_dir] + [Path(d) for d in old_dirs if Path(d).is_dir()]
     html_dir = settings.get('html_save_directory')
     if html_dir and Path(html_dir).name == "Saved_HTML" and _is_old_program_dir(Path(html_dir).parent):
         candidates.append(Path(html_dir).parent)
-    try:
-        siblings = [d for d in program_dir.parent.iterdir()
-                    if d.is_dir() and _is_old_program_dir(d) and (d / "MyNotesAnnotations").is_dir()]
-        siblings.sort(key=lambda d: (d / "MyNotesAnnotations").stat().st_mtime, reverse=True)
-        candidates += siblings
-    except OSError:
-        pass
-    candidates = [d.resolve() for d in candidates if d.resolve() != program_dir]
+    # Old FLMsgViewer folders next to this one, or in the usual places people unpack to
+    # (an installed copy lives far from where FLMsgViewer was unpacked)
+    home = Path.home()
+    old_dirs = []
+    for parent in (program_dir.parent, home, home / "Documents", home / "Downloads", home / "Desktop"):
+        try:
+            old_dirs += [d for d in parent.iterdir()
+                         if d.is_dir() and _is_old_program_dir(d) and (d / "MyNotesAnnotations").is_dir()]
+        except OSError:
+            pass
+    old_dirs.sort(key=lambda d: (d / "MyNotesAnnotations").stat().st_mtime, reverse=True)
+    candidates += old_dirs
+    seen = []
+    for d in candidates:
+        d = d.resolve()
+        if d not in seen:
+            seen.append(d)
+    candidates = seen
 
     # Notes and tags
-    new_notes = program_dir / "MyNotesAnnotations"
+    new_notes = notes_dir()
     if _notes_are_empty(new_notes):
         for old_dir in candidates:
             old_notes = old_dir / "MyNotesAnnotations"
             if old_notes.is_dir() and not _notes_are_empty(old_notes):
                 try:
-                    shutil.copytree(old_notes, new_notes, dirs_exist_ok=True)
-                    done.append("Copied your notes and tags from FLMsgViewer.")
+                    _copy_new_files(old_notes, new_notes)
+                    # an empty tags.json may already be there; take the old one
+                    if (old_notes / "tags.json").exists():
+                        shutil.copy2(old_notes / "tags.json", new_notes / "tags.json")
+                    name = "FLMsgViewer" if _is_old_program_dir(old_dir) else "your old MsgViewer folder"
+                    done.append(f"Copied your notes and tags from {name} to the settings folder.")
                     print(f"Copied notes and tags from {old_notes} to {new_notes}")
                 except OSError as e:
                     print(f"Couldn't copy notes from {old_notes}: {e}")
                 break
 
-    # "Save to HTML" folder still inside the old program folder
-    if html_dir and Path(html_dir).name == "Saved_HTML" and _is_old_program_dir(Path(html_dir).parent) \
-            and Path(html_dir).parent.resolve() != program_dir:
+    # "Save to HTML" folder: unset (old default = program folder's Saved_HTML) or set
+    # to the Saved_HTML of one of the program folders above
+    if html_dir:
         old_html = Path(html_dir)
-        new_html = program_dir / "Saved_HTML"
+    else:
+        old_html = next((d / "Saved_HTML" for d in candidates if (d / "Saved_HTML").is_dir()),
+                        program_dir / "Saved_HTML")
+    if old_html.name == "Saved_HTML" and old_html.parent.resolve() in candidates \
+            and (html_dir or old_html.is_dir()):
+        new_html = default_html_dir()
         try:
-            new_html.mkdir(parents=True, exist_ok=True)
-            copied = 0
-            if old_html.is_dir():
-                for f in old_html.rglob("*"):
-                    target = new_html / f.relative_to(old_html)
-                    if f.is_dir():
-                        target.mkdir(parents=True, exist_ok=True)
-                    elif not target.exists():
-                        shutil.copy2(f, target)
-                        copied += 1
+            copied = _copy_new_files(old_html, new_html) if old_html.is_dir() else 0
             settings['html_save_directory'] = str(new_html)
+            settings_file.parent.mkdir(parents=True, exist_ok=True)
             settings_file.write_text(json.dumps(settings, indent=4), encoding='utf-8')
             print(f"Save to HTML folder moved from {old_html} to {new_html} ({copied} files copied)")
             if copied:
-                done.append("Copied your saved HTML pages from FLMsgViewer.")
+                done.append(f"Copied your saved HTML pages to {new_html}.")
         except OSError as e:
             print(f"Couldn't move the Save to HTML folder: {e}")
     return done
@@ -356,7 +406,7 @@ class DirectoriesDialog(QDialog):
         html_group = QGroupBox("HTML Save Folder")
         html_layout = QHBoxLayout()
         html_layout.setContentsMargins(10, 10, 10, 10)
-        self.html_path = QLineEdit(self.settings.get('html_save_directory', os.path.join(os.path.dirname(os.path.abspath(__file__)), "Saved_HTML")))
+        self.html_path = QLineEdit(self.settings.get('html_save_directory', str(default_html_dir())))
         self.html_path.setReadOnly(True)
         html_layout.addWidget(self.html_path)
         html_change_btn = QPushButton("Change")
@@ -619,9 +669,10 @@ class FileViewerApp(QMainWindow):
         self.sig_flash_timer.setInterval(500)
         self.sig_flash_timer.timeout.connect(self._flash_sig_button)
         script_dir = os.path.dirname(os.path.abspath(__file__))
-        # Upgrading from FLMsgViewer: bring the old notes, tags and saved HTML across
-        self.upgrade_messages = upgrade_from_flmsgviewer(script_dir)
-        self.notes_dir = os.path.join(script_dir, "MyNotesAnnotations")
+        # Notes, tags and saved HTML from an older version's program folder (or from
+        # FLMsgViewer) are brought across to where they are kept now
+        self.upgrade_messages = move_user_data(script_dir)
+        self.notes_dir = str(notes_dir())
         os.makedirs(self.notes_dir, exist_ok=True)
         self.tag_manager = TagManager(self.notes_dir)
         self.statrep_fields = {
@@ -667,6 +718,9 @@ class FileViewerApp(QMainWindow):
                 self.set_status("GnuPG not found: signature checking and signing are off", 'warning')
         if self.upgrade_messages:
             self.set_status(" ".join(self.upgrade_messages), 'new')
+        updater.clean_up_old_copy()
+        self._update_worker = None
+        QTimer.singleShot(4000, self._startup_update_check)
 
     # How long each kind of status message stays (milliseconds; 0 = until the next message)
     STATUS_TIMEOUTS = {'info': 5000, 'new': 15000, 'warning': 30000, 'error': 0}
@@ -1584,10 +1638,129 @@ class FileViewerApp(QMainWindow):
         auto.toggled.connect(self.set_auto_refresh)
         menu.addSeparator()
         menu.addAction("Clean Up Notes...", self.clean_up_notes)
+        menu.addSeparator()
+        menu.addAction("Check for Updates...", lambda: self.check_for_updates(quiet=False))
+        startup = menu.addAction("Check for Updates at Startup")
+        startup.setCheckable(True)
+        startup.setChecked(self.load_settings().get('check_updates', True))
+        startup.setToolTip("Once a day, ask GitHub whether a new MsgViewer is out")
+        startup.toggled.connect(lambda on: self.save_settings({'check_updates': bool(on)}))
         menu.setToolTipsVisible(True)
         button = self.directories_button
         menu.setMinimumWidth(button.width())
         menu.exec_(button.mapToGlobal(button.rect().bottomLeft()))
+
+    # ------------------------------------------------------------------ Updates
+    def _startup_update_check(self):
+        """Quiet check, at most once a day, unless turned off in the Settings menu."""
+        settings = self.load_settings()
+        if not settings.get('check_updates', True):
+            return
+        if time.time() - float(settings.get('last_update_check', 0) or 0) < 20 * 3600:
+            return
+        self.check_for_updates(quiet=True)
+
+    def check_for_updates(self, quiet=False):
+        """Ask GitHub for the latest release. quiet=True (at startup): say nothing unless
+        there is a new version the user hasn't chosen to skip."""
+        if self._update_worker:
+            return
+        if not quiet:
+            self.set_status("Checking for updates...")
+        worker = updater.Worker(updater.fetch_latest)
+        worker.finished.connect(lambda info: self._update_check_done(info, quiet))
+        worker.failed.connect(lambda msg: self._update_check_failed(msg, quiet))
+        self._update_worker = worker
+        worker.start()
+
+    def _update_check_failed(self, message, quiet):
+        self._update_worker = None
+        print(f"Update check failed: {message}")
+        if not quiet:
+            self.set_status("Couldn't check for updates", 'warning')
+            QMessageBox.warning(self, "Check for Updates",
+                                f"Couldn't reach GitHub to check for a new version.\n\n{message}")
+
+    def _update_check_done(self, info, quiet):
+        self._update_worker = None
+        self.save_settings({'last_update_check': time.time()})
+        latest = info['tag'].lstrip('vV')
+        if not updater.is_newer(latest, APP_VERSION):
+            if not quiet:
+                self.set_status(f"MsgViewer {APP_VERSION} is the latest version")
+                QMessageBox.information(self, "Check for Updates",
+                                        f"You have the latest version of MsgViewer ({APP_VERSION}).")
+            return
+        if quiet and self.load_settings().get('skipped_version') == latest:
+            return
+        self._offer_update(info, latest)
+
+    def _offer_update(self, info, latest):
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Information)
+        box.setWindowTitle("New Version Available")
+        box.setText(f"<b>MsgViewer {latest}</b> is available. You have {APP_VERSION}.")
+        notes = info.get('notes', '').strip()
+        if notes:
+            box.setDetailedText(notes)
+        if updater.can_self_update():
+            box.setInformativeText("Update now? MsgViewer restarts when it's done. "
+                                   "Your settings, notes and tags are kept.")
+            update_btn = box.addButton("Update Now", QMessageBox.AcceptRole)
+        else:
+            box.setInformativeText("This copy of MsgViewer wasn't set up by the installer, so it "
+                                   "can't update itself. Open the download page?")
+            update_btn = box.addButton("Open Download Page", QMessageBox.AcceptRole)
+        skip_btn = box.addButton("Skip This Version", QMessageBox.RejectRole)
+        box.addButton("Later", QMessageBox.RejectRole)
+        box.setDefaultButton(update_btn)
+        def widen_buttons():   # wide enough for their bold text (incl. Show Details...)
+            for b in box.findChildren(QPushButton):
+                f = QFont(b.font())
+                f.setBold(True)
+                b.setMinimumWidth(QFontMetrics(f).horizontalAdvance(b.text()) + 30)
+            box.adjustSize()
+        QTimer.singleShot(0, widen_buttons)
+        box.exec_()
+        clicked = box.clickedButton()
+        if clicked is skip_btn:
+            self.save_settings({'skipped_version': latest})
+            self.set_status(f"Version {latest} skipped: Settings > Check for Updates still offers it")
+        elif clicked is update_btn:
+            if updater.can_self_update():
+                self._install_update(info['tag'], latest)
+            else:
+                webbrowser.open(info.get('url') or updater.RELEASES_PAGE)
+
+    def _install_update(self, tag, latest):
+        if not self.check_unsaved_note():
+            return
+        self.set_status(f"Downloading MsgViewer {latest}...")
+        self.setEnabled(False)
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        worker = updater.Worker(updater.install_release, tag)
+        worker.finished.connect(lambda notes: self._update_installed(latest, notes))
+        worker.failed.connect(self._update_install_failed)
+        self._update_worker = worker
+        worker.start()
+
+    def _update_install_failed(self, message):
+        self._update_worker = None
+        QApplication.restoreOverrideCursor()
+        self.setEnabled(True)
+        self.set_status("Update failed", 'error')
+        QMessageBox.warning(self, "Update Failed",
+                            f"MsgViewer couldn't update itself. Nothing was changed.\n\n{message}")
+
+    def _update_installed(self, latest, notes):
+        self._update_worker = None
+        QApplication.restoreOverrideCursor()
+        self.setEnabled(True)
+        text = f"MsgViewer {latest} is installed. It will start now."
+        if notes:
+            text += "\n\n" + "\n".join(notes)
+        QMessageBox.information(self, "Update Installed", text)
+        self.restart_app()
 
     def set_auto_refresh(self, on):
         self.save_settings({'auto_refresh': bool(on)})
@@ -1622,7 +1795,7 @@ class FileViewerApp(QMainWindow):
             "Notes are checked against the message folders in Folder Settings. Make sure every "
             "folder with message files (including archives) is listed there first.\n\n"
             "Notes whose message can't be found are moved to MyNotesAnnotations/Orphaned_Notes "
-            "with unique names. To recover one, move it back to MyNotesAnnotations or add the "
+            "(in MsgViewer's settings folder) with unique names. To recover one, move it back to MyNotesAnnotations or add the "
             "missing folder.\n\nContinue?",
             QMessageBox.Yes | QMessageBox.No)
         if reply != QMessageBox.Yes:
@@ -1875,19 +2048,18 @@ class FileViewerApp(QMainWindow):
         config_dir = settings_file_path().parent
         config_dir.mkdir(parents=True, exist_ok=True)
         settings_file = config_dir / "settings.json"
-        default_html_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Saved_HTML")
+        html_default = str(default_html_dir())
         
         try:
             with open(settings_file, 'r', encoding='utf-8') as file:
                 settings = json.load(file)
-            os.makedirs(settings.get('html_save_directory', default_html_dir), exist_ok=True)
             return settings
         except (FileNotFoundError, PermissionError, json.JSONDecodeError) as e:
             print(f"No message file directories found, using default configuration")
             self.settings_load_error = str(e)
             return {
                 'directories': [],
-                'html_save_directory': default_html_dir
+                'html_save_directory': html_default
             }
 
     def save_settings(self, settings):
@@ -2342,7 +2514,7 @@ class FileViewerApp(QMainWindow):
                 </body>
                 </html>
                 """
-                temp_file = os.path.join(os.path.dirname(__file__), "temp_form.html")
+                temp_file = temp_form_path()
                 with open(temp_file, 'w', encoding='utf-8') as f:
                     f.write(html_content)
                 temp_path = Path(temp_file).absolute()
@@ -2373,7 +2545,7 @@ class FileViewerApp(QMainWindow):
             return False
         if page is None:
             return False
-        temp_file = os.path.join(os.path.dirname(__file__), "temp_form.html")
+        temp_file = temp_form_path()
         with open(temp_file, 'w', encoding='utf-8') as f:
             f.write(page)
         webbrowser.open(Path(temp_file).absolute().as_uri())
@@ -2599,7 +2771,7 @@ class FileViewerApp(QMainWindow):
             </html>
             """
             settings = self.load_settings()
-            html_dir = Path(settings.get('html_save_directory', os.path.join(os.path.dirname(__file__), "Saved_HTML")))
+            html_dir = Path(settings.get('html_save_directory', str(default_html_dir())))
             html_dir.mkdir(parents=True, exist_ok=True)
             html_file = html_dir / f"{filename}.html"
             with open(html_file, 'w', encoding='utf-8') as f:
@@ -2960,6 +3132,13 @@ class FileViewerApp(QMainWindow):
         msg_box.exec_()
 
 if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == '--move-data-from':
+        # Used by the installers: bring notes, tags and saved HTML pages from the folder
+        # the user put this version into (their old version's folder), then stop.
+        results = move_user_data(os.path.dirname(os.path.abspath(__file__)), sys.argv[2:])
+        for line in results or ["No notes, tags or saved HTML pages needed moving."]:
+            print(line)
+        sys.exit(0)
     os.environ['QT_QPA_PLATFORMTHEME'] = os.environ.get('QT_QPA_PLATFORMTHEME', 'gtk')
     app = QApplication(sys.argv)
     AppTheme.apply(app, *saved_theme_choice())  # Auto / Light / Dark / one of the user's themes
