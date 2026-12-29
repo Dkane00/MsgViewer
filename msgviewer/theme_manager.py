@@ -28,7 +28,7 @@ from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (
     QColorDialog, QComboBox, QDialog, QFileDialog, QFrame, QGridLayout, QGroupBox,
     QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
-    QPushButton, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+    QPushButton, QStyledItemDelegate, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 )
 
 from app_theme import AppTheme
@@ -52,6 +52,31 @@ def migrate_settings(settings):
     if theme not in AppTheme.BUILT_IN and theme not in user_themes:
         theme = 'Auto'
     return user_themes, theme
+
+
+LIST_EXTRA_POINTS = 2   # the message and theme lists, over the system's font size
+ROW_PADDING = 4         # pixels of breathing room per list row
+
+
+def use_list_font(widget):
+    """Give a list the larger, easier-to-read text."""
+    font = widget.font()
+    if font.pointSizeF() > 0:
+        font.setPointSizeF(font.pointSizeF() + LIST_EXTRA_POINTS)
+        widget.setFont(font)
+        if isinstance(widget, QTreeWidget):   # a styled heading doesn't follow by itself
+            widget.header().setFont(font)
+
+
+class OneLineRowDelegate(QStyledItemDelegate):
+    """Makes every list row exactly one line of text tall (plus a little padding), with or
+    without an icon. (The message list gives all rows the height of the top row, so one
+    taller row, e.g. one with an icon, used to make the whole list look double-spaced
+    after sorting.)"""
+    def sizeHint(self, option, index):
+        size = super().sizeHint(option, index)
+        size.setHeight(option.fontMetrics.height() + ROW_PADDING)
+        return size
 
 
 class ThemePreview(QFrame):
@@ -84,6 +109,8 @@ class ThemePreview(QFrame):
         search_row.addWidget(self.count)
         lp.addLayout(search_row)
         self.tree = QTreeWidget()
+        use_list_font(self.tree)
+        self.tree.setItemDelegate(OneLineRowDelegate(self.tree))
         self.tree.setHeaderLabels(["Received", "Subject", "From"])
         self.tree.setRootIsDecorated(False)
         self.tree.setIconSize(QSize(32, 14))   # as in the main window
@@ -111,7 +138,8 @@ class ThemePreview(QFrame):
             self.rows.append((item, kind))
         self.tree.setCurrentItem(self.rows[-1][0])
         # header + 7 rows (sizes from the font, as the rows aren't laid out yet)
-        self.tree.setFixedHeight((line + 8) + (line + 2) * 7 + 6)
+        row = self.tree.fontMetrics().lineSpacing()
+        self.tree.setFixedHeight(self.tree.header().sizeHint().height() + (row + ROW_PADDING) * 7 + 16)
         lp.addWidget(self.tree)
         self.legend = QLabel()
         lp.addWidget(self.legend)
@@ -291,7 +319,9 @@ class ThemeManagerDialog(QDialog):
         left = QVBoxLayout()
         left.addWidget(QLabel("<b>Themes</b>"))
         self.list = QListWidget()
-        self.list.setMinimumWidth(200)
+        use_list_font(self.list)
+        self.list.setItemDelegate(OneLineRowDelegate(self.list))
+        self.list.setMinimumWidth(260)   # room for the longest name in the larger text
         self.list.currentItemChanged.connect(lambda *_: self._selection_changed())
         left.addWidget(self.list, 1)
         grid = QGridLayout()
@@ -405,10 +435,6 @@ class ThemeManagerDialog(QDialog):
             built_in = name in AppTheme.BUILT_IN
             item = QListWidgetItem(self._item_text(name))
             item.setData(Qt.UserRole, name)
-            if built_in:
-                font = item.font()
-                font.setItalic(True)
-                item.setFont(font)
             if name == 'Auto':
                 item.setToolTip("Light or Dark, following your computer's setting")
             self.list.addItem(item)

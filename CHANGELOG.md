@@ -400,3 +400,6 @@ Made on the `msgviewer-rename` branch (December 2026).
 - **Settings** opens a list with **Clean Up Notes** and **Update**, which
   opens a panel with **Check for Updates** and **Check for updates at startup**.
   The panel also shows the version in use and when updates were last checked.
+- The message list and the Theme Manager's theme list are easier to read: text is two
+  points larger than the system font, rows have a little more room, and built-in themes
+  are no longer in italics.
