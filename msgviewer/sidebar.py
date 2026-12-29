@@ -53,33 +53,7 @@ def _gear(p, fg, bg):
     p.drawEllipse(QPointF(0, 0), 6.5, 6.5)
 
 
-def _broom(p, fg, bg):
-    p.translate(32, 32)
-    p.rotate(35)
-    p.setPen(QPen(fg, 5, Qt.SolidLine, Qt.RoundCap))
-    p.drawLine(QPointF(0, -21), QPointF(0, 0))
-    head = QPainterPath()
-    head.moveTo(-7, -1)
-    head.lineTo(7, -1)
-    head.lineTo(13, 19)
-    head.lineTo(-13, 19)
-    head.closeSubpath()
-    p.fillPath(head, fg)
-    p.setPen(QPen(bg, 2))
-    p.drawLine(QPointF(-9, 5), QPointF(9, 5))
-    for x in (-5, 0, 5):
-        p.drawLine(QPointF(x, 10), QPointF(x * 1.6, 19))
-
-
-def _download(p, fg, bg):
-    p.setPen(QPen(fg, 6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-    p.drawLine(QPointF(32, 15), QPointF(32, 36))
-    p.drawPolyline(QPointF(22, 28), QPointF(32, 38), QPointF(42, 28))
-    p.drawPolyline(QPointF(17, 41), QPointF(17, 49), QPointF(47, 49), QPointF(47, 41))
-
-
-ICONS = {'folders': _folder, 'themes': _palette, 'settings': _gear,
-         'cleanup': _broom, 'update': _download}
+ICONS = {'folders': _folder, 'themes': _palette, 'settings': _gear}
 
 
 def make_icon(name):
@@ -248,21 +222,29 @@ class Popout(QFrame):
 
 
 class SettingsPopout(Popout):
-    """The Settings button's panel: Clean Up Notes, and Update (which opens its own panel)."""
+    """The Settings button's panel: a list with Clean Up Notes, and Update (which opens
+    its own panel)."""
 
-    def __init__(self, clean_up, show_update, parent=None):
+    def __init__(self, button_style, clean_up, show_update, parent=None):
         super().__init__(parent)
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(8, 6, 8, 6)
-        layout.setSpacing(8)
-        self.clean_up_button = icon_button(
-            'cleanup', "Clean Up", "Clean up notes: set aside notes whose message can't be found",
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(6)
+
+        def add(text, tooltip, slot):
+            button = QPushButton(text)
+            button.setStyleSheet(button_style + "QPushButton { text-align: left; padding: 3px 10px; }")
+            button.setToolTip(tooltip)
+            button.clicked.connect(lambda _checked=False: slot())
+            layout.addWidget(button)
+            return button
+
+        self.clean_up_button = add(
+            "Clean Up Notes", "Set aside notes whose message can't be found",
             lambda: (self.close(), clean_up()))
-        self.update_button = icon_button(
-            'update', "Update ▸", "Check for a new version of MsgViewer",
+        self.update_button = add(
+            "Update  \u25B8", "Check for a new version of MsgViewer",
             lambda: show_update(self))
-        layout.addWidget(self.clean_up_button)
-        layout.addWidget(self.update_button)
 
 
 class UpdatePopout(Popout):

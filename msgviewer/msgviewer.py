@@ -1648,7 +1648,9 @@ class FileViewerApp(QMainWindow):
     # ------------------------------------------------------------------ Updates
     def show_settings_popout(self):
         """The Settings button's panel: Clean Up Notes and Update."""
-        self.settings_popout = SettingsPopout(self.clean_up_notes, self.show_update_popout, self)
+        self.settings_popout = SettingsPopout(
+            self._button_stylesheet(AppTheme.COLORS['primary']),
+            self.clean_up_notes, self.show_update_popout, self)
         self.settings_popout.show_beside(self.settings_button)
 
     def show_update_popout(self, settings_popout):

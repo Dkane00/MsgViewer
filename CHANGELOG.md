@@ -398,5 +398,5 @@ Made on the `msgviewer-rename` branch (December 2026).
 - Its buttons are icons with a short name under them: **Folders** (Folder Settings),
   **Themes** (Theme Manager) and **Settings**.
 - The **Automatic folder checking** tick box moved into Folder Settings.
-- **Settings** opens a panel with **Clean Up** (Clean Up Notes) and **Update**, which
+- **Settings** opens a list with **Clean Up Notes** and **Update**, which
   opens a panel with **Check for Updates** and **Check for updates at startup**.
