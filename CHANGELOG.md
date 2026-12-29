@@ -10,6 +10,8 @@ section below).
 folding sections in Filters, and Winlink signatures with settable MCForm and Winlink
 folders (the last five sections below).
 
+**Not released yet:** a sidebar replaces the Settings menu (see the end of this file).
+
 A summary of what changed in MsgViewer (formerly FLMsgViewer) compared with the
 original **FLMsgViewer 3.8.0 by Rich Whittington (KD9DSS)**, plus the signature features from KD9DSS's 3.9.2.
 MsgViewer is licensed under the GPL-3.0 (see `LICENSE`); for credits, see `CREDITS.md`.
@@ -386,3 +388,13 @@ Made on the `msgviewer-rename` branch (December 2026).
   from that folder (whichever layout it has) to the settings folder, and says the old
   folder can be deleted. (`msgviewer.py --move-data-from FOLDER...` does the moving; the
   installers use it.)
+
+## Sidebar (not released yet)
+
+- A **sidebar** down the left side of the window replaces the **Settings** button and its
+  menu. At the top are the application icon, the computer's local time and, smaller and
+  dimmer, the UTC time on a 24-hour clock.
+- **Folder Settings**, **Theme Manager** and **Clean Up Notes** each have their own button.
+- The **Automatic folder checking** tick box moved into Folder Settings.
+- **Update** opens a small panel with **Check for Updates** and **Check for updates at
+  startup**.

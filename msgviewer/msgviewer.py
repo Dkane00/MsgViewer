@@ -25,6 +25,7 @@ from file_processor import FileProcessor
 from parser import Parser
 from tag_manager import TagManager
 from theme_manager import ThemeManagerDialog
+from sidebar import Sidebar, UpdatePopout
 from seen_messages import SeenMessages
 from signature_results import SignatureResults
 from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type,
@@ -399,7 +400,14 @@ class DirectoriesDialog(QDialog):
         file_row = QHBoxLayout()
         file_row.addLayout(self.file_layout, 1)
         file_row.addLayout(file_btn_layout)
-        file_group.setLayout(file_row)
+        self.auto_refresh_checkbox = QCheckBox("Automatic folder checking")
+        self.auto_refresh_checkbox.setChecked(self.settings.get('auto_refresh', True))
+        self.auto_refresh_checkbox.setToolTip(
+            "Refresh the list by itself when FLMsg or FLAMP saves a new message")
+        file_box = QVBoxLayout()
+        file_box.addLayout(file_row)
+        file_box.addWidget(self.auto_refresh_checkbox)
+        file_group.setLayout(file_box)
         folders_page.addWidget(file_group)
 
         # Where Save to HTML puts its pages
@@ -630,6 +638,7 @@ class DirectoriesDialog(QDialog):
     def get_settings(self):
         return {
             'directories': self.get_directories(),
+            'auto_refresh': self.auto_refresh_checkbox.isChecked(),
             'html_save_directory': self.html_path.text(),
             'mcforms_enabled': self.mcforms_checkbox.isChecked(),
             'winlink_enabled': self.winlink_checkbox.isChecked(),
@@ -833,8 +842,12 @@ class FileViewerApp(QMainWindow):
             border-radius: 4px;
             background-color: {AppTheme.COLORS['background']};
         """)
-        self.layout = QVBoxLayout()
-        self.central_widget.setLayout(self.layout)
+        window_layout = QHBoxLayout(self.central_widget)
+        self._create_sidebar()
+        window_layout.addWidget(self.sidebar)
+        self.layout = QVBoxLayout()      # everything to the right of the sidebar
+        self.layout.setContentsMargins(0, 0, 0, 0)
+        window_layout.addLayout(self.layout, 1)
         self._create_control_buttons()
         self._create_directory_display()
         # The message list and the message view share a draggable divider (splitter)
@@ -859,6 +872,18 @@ class FileViewerApp(QMainWindow):
         self.text_content.setContextMenuPolicy(Qt.CustomContextMenu)
         self.text_content.customContextMenuRequested.connect(self._create_context_menu)
 
+    def _create_sidebar(self):
+        self.sidebar = Sidebar(self._button_stylesheet(AppTheme.COLORS['primary']))
+        self.directories_button = self.sidebar.add_button(
+            "Folder Settings", "Message folders, automatic folder checking, MCForms and Winlink",
+            self.open_directories_dialog)
+        self.theme_button = self.sidebar.add_button(
+            "Theme Manager", "Choose or make a color theme", self.open_theme_manager)
+        self.clean_notes_button = self.sidebar.add_button(
+            "Clean Up Notes", "Set aside notes whose message can't be found", self.clean_up_notes)
+        self.update_button = self.sidebar.add_button(
+            "Update \u25B8", "Check for a new version of MsgViewer", self.show_update_popout)
+
     def _create_control_buttons(self):
         self.control_buttons_frame = QWidget()
         self.layout.addWidget(self.control_buttons_frame)
@@ -866,10 +891,6 @@ class FileViewerApp(QMainWindow):
         self.control_buttons_frame.setLayout(self.control_buttons_layout)
         button_row = QHBoxLayout()
         button_row.setSpacing(2)
-        self.directories_button = self.create_styled_button('Settings', AppTheme.COLORS['primary'])
-        self.directories_button.clicked.connect(self.show_settings_menu)
-        self.directories_button.setToolTip("Folder settings, theme manager and automatic folder checking")
-        button_row.addWidget(self.directories_button)
         self.refresh_button = self.create_styled_button('Refresh', AppTheme.COLORS['primary'])
         self.refresh_button.clicked.connect(self.reload_directory)
         self.refresh_button.setToolTip("Refresh the file list")
@@ -1460,7 +1481,7 @@ class FileViewerApp(QMainWindow):
         folders = len(self.folder_watcher.directories())
         self.refresh_state_label.setToolTip(
             f"Watching {folders} folders for new messages" if auto
-            else "Automatic folder checking is off (Settings menu). Use Refresh to update the list.")
+            else "Automatic folder checking is off (see Folder Settings). Use Refresh to update the list.")
 
     def _watch_tree(self, top):
         already = set(self.folder_watcher.directories())
@@ -1623,36 +1644,19 @@ class FileViewerApp(QMainWindow):
                 self._style_row(item)
                 break
 
-    # ------------------------------------------------------------------ Settings menu
-    def show_settings_menu(self):
-        """The Settings button opens a menu: Folder Settings, Theme Manager, automatic
-        folder checking (tick on/off) and Clean Up Notes."""
-        menu = QMenu(self)
-        menu.addAction("Folder Settings...", self.open_directories_dialog)
-        menu.addAction("Theme Manager...", self.open_theme_manager)
-        menu.addSeparator()
-        auto = menu.addAction("Automatic Folder Checking")
-        auto.setCheckable(True)
-        auto.setChecked(self.load_settings().get('auto_refresh', True))
-        auto.setToolTip("Refresh the list by itself when FLMsg or FLAMP saves a new message")
-        auto.toggled.connect(self.set_auto_refresh)
-        menu.addSeparator()
-        menu.addAction("Clean Up Notes...", self.clean_up_notes)
-        menu.addSeparator()
-        menu.addAction("Check for Updates...", lambda: self.check_for_updates(quiet=False))
-        startup = menu.addAction("Check for Updates at Startup")
-        startup.setCheckable(True)
-        startup.setChecked(self.load_settings().get('check_updates', True))
-        startup.setToolTip("Once a day, ask GitHub whether a new MsgViewer is out")
-        startup.toggled.connect(lambda on: self.save_settings({'check_updates': bool(on)}))
-        menu.setToolTipsVisible(True)
-        button = self.directories_button
-        menu.setMinimumWidth(button.width())
-        menu.exec_(button.mapToGlobal(button.rect().bottomLeft()))
-
     # ------------------------------------------------------------------ Updates
+    def show_update_popout(self):
+        """The Update button's panel: check now, and whether to check at startup."""
+        self.update_popout = UpdatePopout(
+            self._button_stylesheet(AppTheme.COLORS['primary']),
+            lambda: self.check_for_updates(quiet=False),
+            self.load_settings().get('check_updates', True),
+            lambda on: self.save_settings({'check_updates': bool(on)}), self)
+        self.update_popout.setAttribute(Qt.WA_DeleteOnClose)
+        self.update_popout.show_beside(self.update_button)
+
     def _startup_update_check(self):
-        """Quiet check, at most once a day, unless turned off in the Settings menu."""
+        """Quiet check, at most once a day, unless turned off under Update in the sidebar."""
         settings = self.load_settings()
         if not settings.get('check_updates', True):
             return
@@ -1725,7 +1729,7 @@ class FileViewerApp(QMainWindow):
         clicked = box.clickedButton()
         if clicked is skip_btn:
             self.save_settings({'skipped_version': latest})
-            self.set_status(f"Version {latest} skipped: Settings > Check for Updates still offers it")
+            self.set_status(f"Version {latest} skipped: Update > Check for Updates still offers it")
         elif clicked is update_btn:
             if updater.can_self_update():
                 self._install_update(info['tag'], latest)
@@ -1762,11 +1766,6 @@ class FileViewerApp(QMainWindow):
         QMessageBox.information(self, "Update Installed", text)
         self.restart_app()
 
-    def set_auto_refresh(self, on):
-        self.save_settings({'auto_refresh': bool(on)})
-        self._setup_folder_watcher()
-        self.set_status(f"Automatic folder checking {'on' if on else 'off'}")
-
     def open_theme_manager(self):
         settings = self.load_settings()
         dialog = ThemeManagerDialog(settings, self)
@@ -1788,7 +1787,7 @@ class FileViewerApp(QMainWindow):
         """Move notes whose message file can't be found to MyNotesAnnotations/Orphaned_Notes."""
         if not self.selected_directories:
             QMessageBox.warning(self, "No Message Folders",
-                                "Add your message folders in Settings > Folder Settings first.", QMessageBox.Ok)
+                                "Add your message folders in Folder Settings first.", QMessageBox.Ok)
             return
         reply = QMessageBox.question(
             self, "Clean Up Notes",
