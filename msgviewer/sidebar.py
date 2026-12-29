@@ -4,7 +4,7 @@ import os
 
 from PyQt5.QtCore import Qt, QTimer, QDir, QDateTime, QLocale, QPoint, QPointF, QRectF, QSize
 from PyQt5.QtGui import QPixmap, QIcon, QColor, QPainter, QPainterPath, QPen
-from PyQt5.QtWidgets import (QFrame, QWidget, QVBoxLayout, QLabel, QToolButton,
+from PyQt5.QtWidgets import (QApplication, QFrame, QWidget, QVBoxLayout, QLabel, QToolButton,
                              QPushButton, QCheckBox)
 
 from app_theme import AppTheme
@@ -52,7 +52,24 @@ def _gear(p, fg, bg):
     p.drawEllipse(QPointF(0, 0), 6.5, 6.5)
 
 
-ICONS = {'folders': _folder, 'themes': _palette, 'settings': _gear}
+def _help(p, fg, bg):
+    p.setPen(QPen(fg, 6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    mark = QPainterPath()
+    mark.moveTo(22, 24)
+    mark.cubicTo(22, 11, 43, 11, 43, 24)
+    mark.cubicTo(43, 32, 32, 30, 32, 40)
+    p.strokePath(mark, p.pen())
+    p.drawPoint(QPointF(32, 50))
+
+
+def _about(p, fg, bg):
+    p.setPen(QPen(fg, 7, Qt.SolidLine, Qt.RoundCap))
+    p.drawPoint(QPointF(32, 17))
+    p.drawLine(QPointF(32, 29), QPointF(32, 47))
+
+
+ICONS = {'folders': _folder, 'themes': _palette, 'settings': _gear,
+         'help': _help, 'about': _about}
 
 
 def make_icon(name):
@@ -182,7 +199,12 @@ class Popout(QFrame):
 
     def show_beside(self, button):
         self.adjustSize()
-        self.move(button.mapToGlobal(QPoint(button.width() + 6, 0)))
+        place = button.mapToGlobal(QPoint(button.width() + 6, 0))
+        screen = QApplication.screenAt(button.mapToGlobal(button.rect().center()))
+        if screen:      # a button near the bottom: move up so the whole panel shows
+            area = screen.availableGeometry()
+            place.setY(max(area.top(), min(place.y(), area.bottom() - self.height())))
+        self.move(place)
         self.show()
 
 
@@ -246,6 +268,47 @@ class NotesPopout(Popout):
 
         self.open_button = add("Open Notes Folder", open_folder)
         self.clean_up_button = add("Clean Up Notes", clean_up)
+
+
+class HelpPopout(Popout):
+    """Opens beside Help: the user manual."""
+
+    def __init__(self, button_style, open_manual, parent=None):
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 10, 10, 10)
+        self.manual_button = QPushButton("Open User Manual (PDF)")
+        self.manual_button.setStyleSheet(button_style)
+        self.manual_button.clicked.connect(lambda _checked=False: (self.close(), open_manual()))
+        layout.addWidget(self.manual_button)
+
+
+class AboutPopout(Popout):
+    """Opens beside About: what MsgViewer is, the version in use, and its GitHub page."""
+
+    TEXT = ("MsgViewer gathers the radio messages you receive (FLMsg, FLAMP, MCForms, "
+            "MAGNET and Winlink) into one window.\n\n"
+            "Created by KD9DSS as FLMsgViewer, with updates by W6MZT. "
+            "Free software under the GPL-3.0 license.")
+
+    def __init__(self, version, button_style, open_github, parent=None):
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(8)
+        self.version_label = QLabel(f"MsgViewer {version}")
+        self.version_label.setStyleSheet(f"color: {AppTheme.COLORS['fg']}; font-weight: bold;")
+        layout.addWidget(self.version_label)
+        text = QLabel(self.TEXT)
+        text.setWordWrap(True)
+        text.setFixedWidth(text.fontMetrics().averageCharWidth() * 44)
+        text.setStyleSheet(f"color: {AppTheme.COLORS['fg']};")
+        text.setMinimumHeight(text.heightForWidth(text.width()))
+        layout.addWidget(text)
+        self.github_button = QPushButton("Open GitHub in Web Browser")
+        self.github_button.setStyleSheet(button_style)
+        self.github_button.clicked.connect(lambda _checked=False: (self.close(), open_github()))
+        layout.addWidget(self.github_button)
 
 
 class UpdatePopout(Popout):

@@ -395,7 +395,9 @@ Made on the `msgviewer-rename` branch (December 2026).
   menu. At the top are the application icon, the computer's local time and, smaller and
   dimmer, the UTC time on a 24-hour clock.
 - Its buttons are icons with a short name under them: **Folders** (Folder Settings),
-  **Themes** (Theme Manager) and **Settings**.
+  **Themes** (Theme Manager), **Settings**, **Help** and **About**.
+- **Help** opens the user manual (PDF). **About** shows a short description, the version
+  and a button that opens MsgViewer's GitHub page in the web browser.
 - The **Automatic folder checking** tick box moved into Folder Settings.
 - **Settings** opens a list with **Notes & Tags** and **Update**.
   **Notes & Tags** shows the folder notes and tags are kept in, with **Open Notes Folder**

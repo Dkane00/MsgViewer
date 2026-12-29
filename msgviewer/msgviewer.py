@@ -25,7 +25,7 @@ from file_processor import FileProcessor
 from parser import Parser
 from tag_manager import TagManager
 from theme_manager import ThemeManagerDialog
-from sidebar import Sidebar, SettingsPopout, NotesPopout, UpdatePopout
+from sidebar import Sidebar, SettingsPopout, NotesPopout, UpdatePopout, HelpPopout, AboutPopout
 from seen_messages import SeenMessages
 from signature_results import SignatureResults
 from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type,
@@ -883,6 +883,10 @@ class FileViewerApp(QMainWindow):
             self.open_theme_manager)
         self.settings_button = self.sidebar.add_button(
             'settings', "Settings", "Notes & Tags and Update", self.show_settings_popout)
+        self.help_button = self.sidebar.add_button(
+            'help', "Help", "The user manual", self.show_help_popout)
+        self.about_button = self.sidebar.add_button(
+            'about', "About", "About MsgViewer", self.show_about_popout)
 
     def _create_control_buttons(self):
         self.control_buttons_frame = QWidget()
@@ -1652,6 +1656,33 @@ class FileViewerApp(QMainWindow):
             self._button_stylesheet(AppTheme.COLORS['primary']),
             self.show_notes_popout, self.show_update_popout, self)
         self.settings_popout.show_beside(self.settings_button)
+
+    def show_help_popout(self):
+        """The Help button's panel: open the user manual."""
+        self.help_popout = HelpPopout(
+            self._button_stylesheet(AppTheme.COLORS['primary']), self.open_user_manual, self)
+        self.help_popout.show_beside(self.help_button)
+
+    def open_user_manual(self):
+        """Open the manual PDF that came with this copy in the system's PDF viewer. If it
+        isn't there or can't be opened, offer the copy on GitHub."""
+        manual = Path(__file__).resolve().parent.parent / "docs" / "MsgViewer-User-Manual.pdf"
+        if manual.is_file() and QDesktopServices.openUrl(QUrl.fromLocalFile(str(manual))):
+            self.set_status("Opening the user manual...")
+            return
+        reply = QMessageBox.question(
+            self, "User Manual",
+            f"Couldn't open the user manual:\n{manual}\n\nOpen the copy on GitHub in your "
+            "web browser instead?", QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        if reply == QMessageBox.Yes:
+            webbrowser.open(f"https://github.com/{updater.REPO}/blob/main/docs/{manual.name}")
+
+    def show_about_popout(self):
+        """The About button's panel: a short description, the version and the GitHub page."""
+        self.about_popout = AboutPopout(
+            APP_VERSION, self._button_stylesheet(AppTheme.COLORS['primary']),
+            lambda: webbrowser.open(f"https://github.com/{updater.REPO}"), self)
+        self.about_popout.show_beside(self.about_button)
 
     def show_notes_popout(self, settings_popout):
         """Beside Notes & Tags in the Settings panel: the folder, open it, Clean Up Notes."""
