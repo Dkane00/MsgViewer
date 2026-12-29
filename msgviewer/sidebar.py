@@ -118,7 +118,8 @@ class Sidebar(QFrame):
         base = base if base > 0 else 10.0
         self.local_clock = self._clock_label(base * 1.25, c['fg'], bold=True)
         self.local_clock.setToolTip("Local time")
-        self.utc_clock = self._clock_label(base * 0.9, c['muted'], bold=False)
+        # halfway between the normal and the muted text colors: easy to read, still dimmer
+        self.utc_clock = self._clock_label(base, AppTheme.mix(c['fg'], c['muted'], 0.5), bold=False)
         self.utc_clock.setToolTip("UTC (24-hour)")
         layout.addWidget(self.local_clock)
         layout.addWidget(self.utc_clock)
