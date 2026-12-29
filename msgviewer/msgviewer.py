@@ -27,6 +27,7 @@ from tag_manager import TagManager
 from theme_manager import ThemeManagerDialog
 from sidebar import Sidebar, SettingsPopout, NotesPopout, UpdatePopout, HelpPopout, AboutPopout
 from seen_messages import SeenMessages
+from quick_filters import QuickFilters
 from signature_results import SignatureResults
 from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type,
                         flmsg_key, is_priority, is_status_alert, STATUS_FORMS, MESSAGE_EXTENSIONS, is_winlink,
@@ -907,8 +908,29 @@ class FileViewerApp(QMainWindow):
         self.clear_filters_button.setToolTip("Turn off all filters and show every message")
         self.clear_filters_button.setVisible(False)
         button_row.addWidget(self.clear_filters_button)
-        self._update_filter_button()
         self.control_buttons_layout.addLayout(button_row)
+        self.quick_filters = QuickFilters()
+        self.quick_filters.change_requested.connect(self._change_quick_filter)
+        self.control_buttons_layout.addLayout(self.quick_filters)
+        self._update_filter_button()
+
+    def _change_quick_filter(self, change):
+        """A quick filter button or one of its tick boxes was clicked."""
+        item = change[1]
+        # A tick box under a button that's off changes nothing in the list yet
+        rescan = change[0] == 'toggle' or item in self.quick_filters.on
+        if rescan and self.note_changed:
+            if self.quick_filters.popup:
+                self.quick_filters.popup.close()
+            if not self.check_unsaved_note():
+                self.quick_filters.refresh()    # cancelled: the button stays as it was
+                return
+        self.quick_filters.apply(change)
+        self.save_settings({'quick_filters': self.quick_filters.state()})
+        if rescan:
+            self._quiet_refresh_pending = False
+            self._update_filter_button()
+            self.reload_directory()
 
     def create_styled_button(self, text, color):
         button = QPushButton(text)
@@ -2114,6 +2136,8 @@ class FileViewerApp(QMainWindow):
         self.selected_directories = settings.get('directories', [])
         self._apply_source_folders(settings)
         self._restore_window_layout(settings)
+        self.quick_filters.restore(settings.get('quick_filters'))
+        self._update_filter_button()
         os.makedirs(self.notes_dir, exist_ok=True)
         self.tag_manager = TagManager(self.notes_dir)
         self.update_directory_list()
@@ -2207,6 +2231,12 @@ class FileViewerApp(QMainWindow):
         finally:
             self.file_treeview.blockSignals(False)
 
+    def _form_filter(self, panel_forms):
+        """The form types the scan shows: the Filters window's plus the quick filters'."""
+        if self.quick_filters.on and is_every_form_type(panel_forms):
+            panel_forms = []    # all ticked means no form filter, so the buttons still narrow
+        return self.quick_filters.form_filter(panel_forms)
+
     def process_directory_files(self, directories, form_type=None, show_only_highlighted=False):
         if hasattr(self, 'processor') and self.processor.isRunning():
             # Stop the scan that's still running and ignore its results. (Force-killing the
@@ -2222,7 +2252,7 @@ class FileViewerApp(QMainWindow):
         self._seed_winlink()
         self.processor = FileProcessor(
             self._scan_directories(directories),
-            form_type or self.form_type, 
+            self._form_filter(form_type or self.form_type),
             self.date_range, 
             show_only_highlighted or self.show_only_highlighted,
             self.selected_tags, 
@@ -3156,6 +3186,9 @@ class FileViewerApp(QMainWindow):
         self.selected_tags = []
         self.show_only_sig_k2s = False
         self.show_only_with_note = False
+        if self.quick_filters.on:
+            self.quick_filters.turn_all_off()     # the tick boxes are kept
+            self.save_settings({'quick_filters': self.quick_filters.state()})
         self._update_filter_button()
         self.reload_directory()
 
@@ -3164,6 +3197,8 @@ class FileViewerApp(QMainWindow):
         parts = []
         if self.form_type and not is_every_form_type(self.form_type):  # all ticked = no filter
             parts.append("Forms: " + ", ".join(self.form_type))
+        if self.quick_filters.on:
+            parts.append("Quick filters: " + self.quick_filters.summary())
         if self.show_only_sig_k2s:
             parts.append("Signed files only")
         if isinstance(self.date_range, str):

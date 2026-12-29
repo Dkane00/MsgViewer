@@ -407,3 +407,8 @@ Made on the `msgviewer-rename` branch (December 2026).
   system font, rows have a little more room, and built-in themes are no longer in italics.
 - The message list uses **DejaVu Sans**, shipped with MsgViewer (`msgviewer/fonts/`, with
   its license) so it looks the same on every system. Saved column widths are widened to fit.
+- **Quick filter row** under Refresh and Filters: on/off buttons for AmRRON, MAGNET,
+  MCForms and Winlink, each with a pull-down of tick boxes for its form types. The buttons
+  and tick boxes are remembered after a restart. With several buttons on, messages matching
+  any of them show, along with any form types ticked in Filters; the date, tag and
+  "Show Only" filters still narrow the list.
