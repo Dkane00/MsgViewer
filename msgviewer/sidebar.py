@@ -2,7 +2,7 @@
 and a UTC clock, and desktop-style buttons (an icon with a short name under it)."""
 import os
 
-from PyQt5.QtCore import Qt, QTimer, QDateTime, QLocale, QPoint, QPointF, QRectF, QSize
+from PyQt5.QtCore import Qt, QTimer, QDir, QDateTime, QLocale, QPoint, QPointF, QRectF, QSize
 from PyQt5.QtGui import QPixmap, QIcon, QColor, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import (QFrame, QWidget, QVBoxLayout, QLabel, QToolButton,
                              QPushButton, QCheckBox)
@@ -187,10 +187,10 @@ class Popout(QFrame):
 
 
 class SettingsPopout(Popout):
-    """The Settings button's panel: a list with Clean Up Notes, and Update (which opens
-    its own panel)."""
+    """The Settings button's panel: a list with Notes & Tags and Update, which each open
+    their own panel."""
 
-    def __init__(self, button_style, clean_up, show_update, parent=None):
+    def __init__(self, button_style, show_notes, show_update, parent=None):
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
@@ -204,12 +204,48 @@ class SettingsPopout(Popout):
             layout.addWidget(button)
             return button
 
-        self.clean_up_button = add(
-            "Clean Up Notes", "Set aside notes whose message can't be found",
-            lambda: (self.close(), clean_up()))
+        self.notes_button = add(
+            "Notes && Tags  \u25B8", "Where your notes and tags are kept, and Clean Up Notes",
+            lambda: show_notes(self))
         self.update_button = add(
             "Update  \u25B8", "Check for a new version of MsgViewer",
             lambda: show_update(self))
+
+
+class NotesPopout(Popout):
+    """Opens beside Notes & Tags: the folder they are kept in, a button that opens it,
+    and Clean Up Notes."""
+
+    def __init__(self, folder, button_style, open_folder, clean_up, parent=None):
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(8)
+
+        title = QLabel("Notes and tags are kept in:")
+        title.setStyleSheet(f"color: {AppTheme.COLORS['fg']}; font-weight: bold;")
+        layout.addWidget(title)
+        # The whole path, with this system's slashes; it can be selected and copied
+        self.path_label = QLabel(QDir.toNativeSeparators(folder))
+        self.path_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.path_label.setStyleSheet(f"color: {AppTheme.COLORS['fg']};")
+        layout.addWidget(self.path_label)
+
+        def add(text, slot):
+            button = QPushButton(text)
+            button.setStyleSheet(button_style)
+
+            def clicked():
+                self.close()
+                if parent is not None:
+                    parent.close()      # the Settings panel too
+                slot()
+            button.clicked.connect(lambda _checked=False: clicked())
+            layout.addWidget(button)
+            return button
+
+        self.open_button = add("Open Notes Folder", open_folder)
+        self.clean_up_button = add("Clean Up Notes", clean_up)
 
 
 class UpdatePopout(Popout):

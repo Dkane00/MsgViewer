@@ -15,9 +15,9 @@ from PyQt5.QtWidgets import (
     QGroupBox, QLineEdit, QListWidget, QListWidgetItem, QGridLayout, QSplitter, QHeaderView, QScrollArea,
     QStyledItemDelegate, QSizePolicy
 )
-from PyQt5.QtCore import Qt, QTimer, QDate, QByteArray, QSize, QFileSystemWatcher
+from PyQt5.QtCore import QUrl, Qt, QTimer, QDate, QByteArray, QSize, QFileSystemWatcher
 import unicodedata
-from PyQt5.QtGui import QFont, QFontMetrics, QPalette, QColor, QIcon, QBrush, QTextCursor, QPixmap
+from PyQt5.QtGui import QDesktopServices, QFont, QFontMetrics, QPalette, QColor, QIcon, QBrush, QTextCursor, QPixmap
 from app_theme import AppTheme, use_message_list_font
 from note_dialog import NoteDialog
 from filter_dialog import FilterDialog
@@ -25,7 +25,7 @@ from file_processor import FileProcessor
 from parser import Parser
 from tag_manager import TagManager
 from theme_manager import ThemeManagerDialog
-from sidebar import Sidebar, SettingsPopout, UpdatePopout
+from sidebar import Sidebar, SettingsPopout, NotesPopout, UpdatePopout
 from seen_messages import SeenMessages
 from signature_results import SignatureResults
 from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type,
@@ -882,7 +882,7 @@ class FileViewerApp(QMainWindow):
             'themes', "Themes", "Theme Manager: choose or make a color theme",
             self.open_theme_manager)
         self.settings_button = self.sidebar.add_button(
-            'settings', "Settings", "Clean Up Notes and Update", self.show_settings_popout)
+            'settings', "Settings", "Notes & Tags and Update", self.show_settings_popout)
 
     def _create_control_buttons(self):
         self.control_buttons_frame = QWidget()
@@ -1647,11 +1647,25 @@ class FileViewerApp(QMainWindow):
 
     # ------------------------------------------------------------------ Updates
     def show_settings_popout(self):
-        """The Settings button's panel: Clean Up Notes and Update."""
+        """The Settings button's panel: Notes & Tags and Update."""
         self.settings_popout = SettingsPopout(
             self._button_stylesheet(AppTheme.COLORS['primary']),
-            self.clean_up_notes, self.show_update_popout, self)
+            self.show_notes_popout, self.show_update_popout, self)
         self.settings_popout.show_beside(self.settings_button)
+
+    def show_notes_popout(self, settings_popout):
+        """Beside Notes & Tags in the Settings panel: the folder, open it, Clean Up Notes."""
+        self.notes_popout = NotesPopout(
+            self.notes_dir, self._button_stylesheet(AppTheme.COLORS['primary']),
+            self.open_notes_folder, self.clean_up_notes, settings_popout)
+        self.notes_popout.show_beside(settings_popout.notes_button)
+
+    def open_notes_folder(self):
+        """Open the notes folder in the system's file manager (Windows, Linux or Mac)."""
+        os.makedirs(self.notes_dir, exist_ok=True)
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(self.notes_dir)):
+            QMessageBox.warning(self, "Open Notes Folder",
+                                f"Couldn't open the folder. You can find it here:\n\n{self.notes_dir}")
 
     def show_update_popout(self, settings_popout):
         """Beside Update in the Settings panel: check now, and whether to check at startup."""
