@@ -212,13 +212,28 @@ class SettingsPopout(Popout):
 
 
 class UpdatePopout(Popout):
-    """Opens beside Update in the Settings panel: check now, and whether to check at startup."""
+    """Opens beside Update in the Settings panel: the version in use and when updates were
+    last checked, check now, and whether to check at startup."""
 
-    def __init__(self, button_style, check_now, check_at_startup, set_check_at_startup, parent=None):
+    def __init__(self, version, last_check, button_style, check_now, check_at_startup,
+                 set_check_at_startup, parent=None):
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(8)
+
+        # last_check: time of the last check that reached GitHub (seconds), or 0 for none yet
+        when = (QLocale.system().toString(QDateTime.fromSecsSinceEpoch(int(last_check)),
+                                          QLocale.ShortFormat) if last_check else "never")
+        self.version_label = QLabel(f"MsgViewer {version}")
+        self.version_label.setStyleSheet(f"color: {AppTheme.COLORS['fg']}; font-weight: bold;")
+        self.last_check_label = QLabel(f"Last checked: {when}")
+        self.last_check_label.setStyleSheet(f"color: {AppTheme.COLORS['muted']};")
+        info = QVBoxLayout()
+        info.setSpacing(2)
+        info.addWidget(self.version_label)
+        info.addWidget(self.last_check_label)
+        layout.addLayout(info)
 
         self.check_button = QPushButton("Check for Updates")
         self.check_button.setStyleSheet(button_style)

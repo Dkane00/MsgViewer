@@ -399,3 +399,4 @@ Made on the `msgviewer-rename` branch (December 2026).
 - The **Automatic folder checking** tick box moved into Folder Settings.
 - **Settings** opens a list with **Clean Up Notes** and **Update**, which
   opens a panel with **Check for Updates** and **Check for updates at startup**.
+  The panel also shows the version in use and when updates were last checked.

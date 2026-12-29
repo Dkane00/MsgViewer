@@ -1655,6 +1655,7 @@ class FileViewerApp(QMainWindow):
     def show_update_popout(self, settings_popout):
         """Beside Update in the Settings panel: check now, and whether to check at startup."""
         self.update_popout = UpdatePopout(
+            APP_VERSION, float(self.load_settings().get('last_update_check', 0) or 0),
             self._button_stylesheet(AppTheme.COLORS['primary']),
             lambda: self.check_for_updates(quiet=False),
             self.load_settings().get('check_updates', True),
