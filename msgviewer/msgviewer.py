@@ -2042,11 +2042,11 @@ class FileViewerApp(QMainWindow):
         """Widen (or narrow) saved column widths when the list's font has changed since
         they were saved, so what fitted before still fits."""
         font = QFont(self.file_treeview.font())
-        old_font = QFont(font)
-        # Nothing recorded: the widths were made with the system's own font
-        old_font.setFamily(saved_family or QApplication.font().family())
-        if saved_points and saved_points > 0:
-            old_font.setPointSizeF(saved_points)
+        # Nothing recorded: the widths were made with the system's own font. Start from a
+        # new QFont: a copy of the list's font keeps measuring as the list's family.
+        old_font = QFont(saved_family or QApplication.font().family())
+        old_font.setPointSizeF(saved_points if saved_points and saved_points > 0
+                               else font.pointSizeF())
         font.setBold(True)       # new messages are bold, the widest a row gets
         old_font.setBold(True)
         sample = "2026-12-28 17:30 AmRRON Intelligence Brief"
