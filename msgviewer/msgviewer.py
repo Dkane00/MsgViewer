@@ -27,7 +27,7 @@ from tag_manager import TagManager
 from theme_manager import ThemeManagerDialog
 from sidebar import Sidebar, SettingsPopout, NotesPopout, UpdatePopout, HelpPopout, AboutPopout
 from seen_messages import SeenMessages
-from quick_filters import QuickFilters
+from quick_filters import QuickFilters, toggle_style
 from signature_results import SignatureResults
 from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type,
                         flmsg_key, is_priority, is_status_alert, STATUS_FORMS, MESSAGE_EXTENSIONS, is_winlink,
@@ -929,6 +929,7 @@ class FileViewerApp(QMainWindow):
         self.save_settings({'quick_filters': self.quick_filters.state()})
         if rescan:
             self._quiet_refresh_pending = False
+            self._set_new_view(False)
             self._update_filter_button()
             self.reload_directory()
 
@@ -986,6 +987,18 @@ class FileViewerApp(QMainWindow):
         self.list_count_label = QLabel("")
         self.list_count_label.setStyleSheet(f"color: {AppTheme.COLORS['fg']}; border: none; padding: 0 4px;")
         search_row.addWidget(self.list_count_label)
+        # "(New 3)": click to list only the new messages. While on, _new_view holds the
+        # messages opened there, with when, so they stay listed for a while; None = off.
+        self._new_view = None
+        self.new_button = QPushButton()
+        self.new_button.setCheckable(True)
+        self.new_button.setCursor(Qt.PointingHandCursor)
+        self.new_button.clicked.connect(self._set_new_view)
+        self.new_button.setVisible(False)
+        search_row.addWidget(self.new_button)
+        self._new_view_timer = QTimer(self)
+        self._new_view_timer.setInterval(10000)
+        self._new_view_timer.timeout.connect(self._expire_new_view)
         self.left_frame_layout.addLayout(search_row)
         self.file_treeview = QTreeWidget()
         use_message_list_font(self.file_treeview)
@@ -1336,7 +1349,8 @@ class FileViewerApp(QMainWindow):
         return ' '.join(text.split())
 
     def _apply_search_filter(self):
-        """Hide list rows that don't contain the search text (any column, any case)."""
+        """Hide list rows that don't contain the search text (any column, any case) and,
+        with New on, rows that are neither new nor recently opened there."""
         text = self.search_box.text().strip().lower()
         total = self.file_treeview.topLevelItemCount()
         shown = 0
@@ -1344,11 +1358,45 @@ class FileViewerApp(QMainWindow):
         for index in range(total):
             item = self.file_treeview.topLevelItem(index)
             match = not text or any(text in item.text(col).lower() for col in range(len(self.LIST_HEADERS)))
+            path = item.data(0, Qt.UserRole)
+            is_new = self.seen.is_new(path)
+            if self._new_view is not None:
+                match = match and (is_new or path in self._new_view)
             item.setHidden(not match)
             shown += match
-            new += self.seen.is_new(item.data(0, Qt.UserRole))
-        count = f"{shown} of {total} messages" if text else f"{total} messages"
-        self.list_count_label.setText(count + (f" ({new} new)" if new else ""))
+            new += is_new
+        filtered = text or self._new_view is not None
+        self.list_count_label.setText(f"{shown} of {total} messages" if filtered else f"{total} messages")
+        self._update_new_button(new)
+
+    # ------------------------------------------------------------------ New only
+    NEW_VIEW_SECONDS = 20 * 60     # how long an opened message stays in the New list
+
+    def _update_new_button(self, new):
+        on = self._new_view is not None
+        self.new_button.setVisible(on or new > 0)    # stays while on, so it can be turned off
+        self.new_button.setChecked(on)
+        self.new_button.setText(f"(New {new})")
+        self.new_button.setStyleSheet(toggle_style(on))
+        self.new_button.setToolTip("Showing new messages only: click to show them all" if on
+                                   else "Show only the new (unread) messages")
+
+    def _set_new_view(self, on):
+        self._new_view = {} if on else None
+        if on:
+            self._new_view_timer.start()
+        else:
+            self._new_view_timer.stop()
+        self._apply_search_filter()
+
+    def _expire_new_view(self):
+        """Drop messages opened in the New list more than 20 minutes ago."""
+        cutoff = time.time() - self.NEW_VIEW_SECONDS
+        expired = [path for path, opened in (self._new_view or {}).items() if opened <= cutoff]
+        for path in expired:
+            del self._new_view[path]
+        if expired:
+            self._apply_search_filter()
 
     def _style_row(self, item):
         """A row's color and icon. Priority / critical is red, then signed messages by the
@@ -1399,12 +1447,14 @@ class FileViewerApp(QMainWindow):
         if not self.seen.is_new(file_path):
             return
         self.seen.mark_seen(file_path)
+        if self._new_view is not None:
+            self._new_view[file_path] = time.time()
         for index in range(self.file_treeview.topLevelItemCount()):
             item = self.file_treeview.topLevelItem(index)
             if item.data(0, Qt.UserRole) == file_path:
                 self._set_row_new(item, False)
                 break
-        self._apply_search_filter()  # update the "(n new)" count
+        self._apply_search_filter()  # update the "(New n)" count
 
     def _announce_arrivals(self, arrived_paths):
         new_items = []
@@ -3165,6 +3215,7 @@ class FileViewerApp(QMainWindow):
             result = dialog.exec_()
             self._update_tag_checkboxes()  # tags may have been added/renamed in Manage Tags
             if result == QDialog.Accepted:
+                before = self._filter_state()
                 (selected_forms, selected_date, show_only_highlighted, selected_tags,
                  show_only_sig_k2s, show_only_with_note) = dialog.get_selections()
                 self.form_type = selected_forms
@@ -3173,13 +3224,21 @@ class FileViewerApp(QMainWindow):
                 self.selected_tags = selected_tags
                 self.show_only_sig_k2s = show_only_sig_k2s
                 self.show_only_with_note = show_only_with_note
+                if self._filter_state() != before:
+                    self._set_new_view(False)
                 self._update_filter_button()
                 self.reload_directory()
         except Exception as e:
             self.set_status("Couldn't apply the filters", 'error')
             self._show_error_dialog("Error", f"Failed to apply filters: {e}")
 
+    def _filter_state(self):
+        """The Filters window's settings, to tell whether Apply changed anything."""
+        return (set(self.form_type), self.date_range, self.show_only_highlighted,
+                set(self.selected_tags), self.show_only_sig_k2s, self.show_only_with_note)
+
     def clear_filters(self):
+        self._set_new_view(False)
         self.form_type = []
         self.date_range = None
         self.show_only_highlighted = False

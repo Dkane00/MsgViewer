@@ -26,6 +26,16 @@ def form_names(item):
     return list(dict(FILTER_GROUPS)[section])
 
 
+def toggle_style(on):
+    """An on/off button: on is filled like the theme's other buttons, off is an outline."""
+    c = AppTheme.COLORS
+    bg, fg = (c['primary'], c['button_fg']) if on else (c['background'], c['fg'])
+    return (f"QPushButton {{ background-color: {bg}; color: {fg}; font-weight: bold;"
+            f" border: 2px solid {c['border']}; padding: 3px 4px; }}"
+            f"QPushButton:hover {{ background-color: {c['primary_hover']};"
+            f" color: {c['button_fg']}; }}")
+
+
 class QuickFilters(QHBoxLayout):
     """The row. It remembers which buttons are on and which boxes are unticked (so a form
     type that appears later starts ticked); the main window saves state() and reloads."""
@@ -107,22 +117,12 @@ class QuickFilters(QHBoxLayout):
 
     # ------------------------------------------------------------------ look
     def refresh(self):
-        """On: filled amber (as 'Filters: ON') with a tick. Off: a plain outline."""
-        c = AppTheme.COLORS
+        """On: filled with the theme's button color. Off: a plain outline."""
         for item, button in self.buttons.items():
             on = item in self.on
-            if on:
-                bg, hover = c['filter_on'], c['filter_on_hover']
-                fg, edge = AppTheme.readable_text_on(c['filter_on']), c['border']
-                hover_fg = fg
-            else:
-                bg, hover, fg, edge = c['background'], c['primary_hover'], c['fg'], c['border']
-                hover_fg = c['button_fg']
-            style = (f"QPushButton {{ background-color: {bg}; color: {fg}; font-weight: bold;"
-                     f" border: 2px solid {edge}; padding: 3px 4px; }}"
-                     f"QPushButton:hover {{ background-color: {hover}; color: {hover_fg}; }}")
+            style = toggle_style(on)
             button.setChecked(on)
-            button.setText(("✔ " if on else "") + item)
+            button.setText(item)
             button.setStyleSheet(style + "QPushButton { min-width: 60px;"
                                  " border-top-right-radius: 0; border-bottom-right-radius: 0; }")
             button.setToolTip(f"{item} filter is ON: click to turn it off" if on

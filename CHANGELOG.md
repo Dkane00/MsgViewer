@@ -412,3 +412,6 @@ Made on the `msgviewer-rename` branch (December 2026).
   and tick boxes are remembered after a restart. With several buttons on, messages matching
   any of them show, along with any form types ticked in Filters; the date, tag and
   "Show Only" filters still narrow the list.
+- The new-message count beside the search box is now a **(New #)** button that lists only
+  the new messages. A message you open there stays listed for 20 minutes. Clicking the
+  button again or changing a filter turns it off.
