@@ -25,7 +25,7 @@ from file_processor import FileProcessor
 from parser import Parser
 from tag_manager import TagManager
 from theme_manager import ThemeManagerDialog
-from sidebar import Sidebar, UpdatePopout
+from sidebar import Sidebar, SettingsPopout, UpdatePopout
 from seen_messages import SeenMessages
 from signature_results import SignatureResults
 from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_type,
@@ -873,16 +873,17 @@ class FileViewerApp(QMainWindow):
         self.text_content.customContextMenuRequested.connect(self._create_context_menu)
 
     def _create_sidebar(self):
-        self.sidebar = Sidebar(self._button_stylesheet(AppTheme.COLORS['primary']))
+        self.sidebar = Sidebar(self.load_settings().get('sidebar_hidden', False),
+                               lambda hidden: self.save_settings({'sidebar_hidden': hidden}))
         self.directories_button = self.sidebar.add_button(
-            "Folder Settings", "Message folders, automatic folder checking, MCForms and Winlink",
+            'folders', "Folders",
+            "Folder Settings: message folders, automatic folder checking, MCForms and Winlink",
             self.open_directories_dialog)
         self.theme_button = self.sidebar.add_button(
-            "Theme Manager", "Choose or make a color theme", self.open_theme_manager)
-        self.clean_notes_button = self.sidebar.add_button(
-            "Clean Up Notes", "Set aside notes whose message can't be found", self.clean_up_notes)
-        self.update_button = self.sidebar.add_button(
-            "Update \u25B8", "Check for a new version of MsgViewer", self.show_update_popout)
+            'themes', "Themes", "Theme Manager: choose or make a color theme",
+            self.open_theme_manager)
+        self.settings_button = self.sidebar.add_button(
+            'settings', "Settings", "Clean Up Notes and Update", self.show_settings_popout)
 
     def _create_control_buttons(self):
         self.control_buttons_frame = QWidget()
@@ -1645,18 +1646,22 @@ class FileViewerApp(QMainWindow):
                 break
 
     # ------------------------------------------------------------------ Updates
-    def show_update_popout(self):
-        """The Update button's panel: check now, and whether to check at startup."""
+    def show_settings_popout(self):
+        """The Settings button's panel: Clean Up Notes and Update."""
+        self.settings_popout = SettingsPopout(self.clean_up_notes, self.show_update_popout, self)
+        self.settings_popout.show_beside(self.settings_button)
+
+    def show_update_popout(self, settings_popout):
+        """Beside Update in the Settings panel: check now, and whether to check at startup."""
         self.update_popout = UpdatePopout(
             self._button_stylesheet(AppTheme.COLORS['primary']),
             lambda: self.check_for_updates(quiet=False),
             self.load_settings().get('check_updates', True),
-            lambda on: self.save_settings({'check_updates': bool(on)}), self)
-        self.update_popout.setAttribute(Qt.WA_DeleteOnClose)
-        self.update_popout.show_beside(self.update_button)
+            lambda on: self.save_settings({'check_updates': bool(on)}), settings_popout)
+        self.update_popout.show_beside(settings_popout.update_button)
 
     def _startup_update_check(self):
-        """Quiet check, at most once a day, unless turned off under Update in the sidebar."""
+        """Quiet check, at most once a day, unless turned off under Settings > Update."""
         settings = self.load_settings()
         if not settings.get('check_updates', True):
             return
@@ -1729,7 +1734,7 @@ class FileViewerApp(QMainWindow):
         clicked = box.clickedButton()
         if clicked is skip_btn:
             self.save_settings({'skipped_version': latest})
-            self.set_status(f"Version {latest} skipped: Update > Check for Updates still offers it")
+            self.set_status(f"Version {latest} skipped: Settings > Update still offers it")
         elif clicked is update_btn:
             if updater.can_self_update():
                 self._install_update(info['tag'], latest)

@@ -199,7 +199,7 @@ try {
     elseif ($OldVersion) { Say "MsgViewer $NewVersion reinstalled." }
     else { Say "MsgViewer $NewVersion installed." }
     Write-Host "Start it from the Start menu or the desktop shortcut."
-    Write-Host "Later updates: Update > Check for Updates in MsgViewer, or run this installer again."
+    Write-Host "Later updates: Settings > Update in the sidebar in MsgViewer, or run this installer again."
     if ($Local) {
         Write-Host ""
         Write-Host "The folder you ran this from ($Src) is no longer used:"

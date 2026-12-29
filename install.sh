@@ -233,7 +233,7 @@ case ":$PATH:" in
   *":$HOME/.local/bin:"*) ;;
   *) echo "(The 'msgviewer' command works after you log out and back in.)" ;;
 esac
-echo "Later updates: Update ▸ Check for Updates in MsgViewer, or run this installer again."
+echo "Later updates: Settings ▸ Update in the sidebar in MsgViewer, or run this installer again."
 if [ "$LOCAL" = 1 ] && [ "$SRC" != "$APP" ]; then
   echo
   echo "The folder you ran this from ($SRC) is no longer used:"

@@ -25,7 +25,7 @@ FLMsg and FLAMP messages.
   already downloaded.
 
 Each source can be turned on or off, and its folders chosen, in
-**Folder Settings** in the sidebar. Programs you don't use can simply be left off.
+**Folders** in the sidebar. Programs you don't use can simply be left off.
 
 ## Main features
 
@@ -120,8 +120,8 @@ any shortcuts you made to it) once you're happy. From then on MsgViewer updates 
 
 ### Updating (4.1.0 and newer)
 
-MsgViewer checks for a new version once a day (turn this off under **Update** in the sidebar,
-or check any time with **Update ▸ Check for Updates**). Click **Update Now** and it
+MsgViewer checks for a new version once a day (turn this off under **Settings ▸ Update** in the sidebar,
+or check any time with **Settings ▸ Update ▸ Check for Updates**). Click **Update Now** and it
 updates itself and restarts. Running the installer again also updates it. Your settings,
 notes and tags are kept: they are stored in your settings folder
 (`~/.config/msgviewer`, or `AppData\Roaming\MsgViewer` on Windows), not with the program.
