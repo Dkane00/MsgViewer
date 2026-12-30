@@ -1,6 +1,9 @@
 # Changelog
 
-**Current version: 4.1.0**
+**Current version: 4.1.1**
+
+4.1.1 fixes the scroll bars in the message view and the note box, which had no visible
+handle. The handle now shows how far down you are, and stands out in every theme.
 
 4.1.0 added easy installing and updating (installers for Linux and Windows, Check for
 Updates with one-click updating, notes kept outside the program folder), a sidebar in
