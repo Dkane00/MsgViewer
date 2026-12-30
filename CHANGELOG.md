@@ -19,6 +19,13 @@ For full details of each change, see the git history.
 
 ---
 
+## Damaged messages
+
+A wrapped message whose checksum fails is no longer invisible. MsgViewer also looks in
+fldigi's `WRAP/recv` folder and lists those messages with a yellow caution triangle and a
+warning above the text. A damaged message is left out when a good copy of it was received.
+The files are only read, never changed.
+
 ## Bug fixes
 
 These were made on the `main` branch, so they also apply without the user-interface

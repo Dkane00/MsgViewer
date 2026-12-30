@@ -479,6 +479,26 @@ class AppTheme:
         return icon
 
     @staticmethod
+    def caution_icon():
+        """A yellow caution triangle: marks a message whose checksum failed."""
+        from PyQt5.QtCore import Qt, QPointF
+        from PyQt5.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
+        pixmap = QPixmap(56, 56)     # drawn large, shown at 14 x 14
+        pixmap.fill(Qt.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(QPen(QColor('#7A5A00'), 3, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        painter.setBrush(QColor('#FFCC00'))
+        painter.drawPolygon(QPolygonF([QPointF(28, 3), QPointF(54, 51), QPointF(2, 51)]))
+        painter.setPen(QPen(QColor('#000000'), 7, Qt.SolidLine, Qt.RoundCap))
+        painter.drawLine(QPointF(28, 20), QPointF(28, 33))
+        painter.drawPoint(QPointF(28, 43))
+        painter.end()
+        icon = QIcon(pixmap)
+        icon.addPixmap(pixmap, QIcon.Selected)   # stays yellow on a selected row
+        return icon
+
+    @staticmethod
     def with_check_icon(icon_file, color):
         """An icon file with a checkmark in the given color to the right of it: marks a
         priority message whose signature is good. Wider than tall (32 x 14)."""

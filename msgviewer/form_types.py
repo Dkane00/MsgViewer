@@ -10,6 +10,7 @@ from pathlib import Path
 import flmsg_forms
 import mcforms
 import winlink
+import wrap_files
 
 # AmRRON custom forms, matched on the form file name inside the message
 # (e.g. "CUSTOM_FORM,amrron_statrep_V5.1.html"). Any 5.x version is accepted.
@@ -76,7 +77,8 @@ for _name in winlink.filter_names():
 
 # Every file extension the folder scan reads
 MESSAGE_EXTENSIONS = tuple(sorted(set(EXTENSION_FORMS) | set(flmsg_forms.FILE_EXTENSIONS)
-                                 | {mcforms.MCF_EXTENSION, winlink.B2F_EXTENSION}))
+                                 | {mcforms.MCF_EXTENSION, winlink.B2F_EXTENSION,
+                                    wrap_files.WRAP_EXTENSION}))
 
 
 def is_every_form_type(selected):

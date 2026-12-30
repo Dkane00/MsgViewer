@@ -8,6 +8,7 @@ from form_types import (detect_form_type, precedence_label, FORMS_WITH_PRECEDENC
 import flmsg_forms
 import mcforms
 import winlink
+import wrap_files
 
 class FileProcessor(QThread):
     file_found = pyqtSignal()
@@ -51,6 +52,10 @@ class FileProcessor(QThread):
         now = datetime.datetime.now()
         start, end = self._calculate_date_range(now)
         supported_exts = MESSAGE_EXTENSIONS
+        # .wrap files are listed only when damaged and there's no good copy
+        damaged = wrap_files.damaged_to_list(
+            [d for d in self.directories if Path(d).exists()],
+            set(MESSAGE_EXTENSIONS) - {wrap_files.WRAP_EXTENSION})
         for directory in self.directories:
             dir_path = Path(directory)
             if not dir_path.exists():
@@ -66,7 +71,15 @@ class FileProcessor(QThread):
                     file_date = datetime.datetime.fromtimestamp(file_mtime)
                     if (start and file_date < start) or (end and file_date > end):
                         continue
-                    if file_path.suffix.lower() == '.b2s':
+                    wrapped = None
+                    if file_path.suffix.lower() == wrap_files.WRAP_EXTENSION:
+                        if file_path not in damaged:
+                            continue
+                        wrapped = wrap_files.read(file_path)
+                        content = wrapped.text
+                        form_type = detect_form_type(content, wrapped.name)
+                        has_signature = False    # a damaged message can't be verified
+                    elif file_path.suffix.lower() == '.b2s':
                         form_type = "B2s Blank"
                         content = self._quick_check_form_type(file_path) or ''
                         has_signature = self._has_signature_block(content)
@@ -84,18 +97,21 @@ class FileProcessor(QThread):
                     is_b2f = file_path.suffix.lower() == winlink.B2F_EXTENSION
                     if not self.form_type or is_every_form_type(self.form_type) or form_type in self.form_type:
                         key = flmsg_key(form_type)
-                        fields = flmsg_forms.read_fields(file_path.read_bytes()) if key else None
+                        fields = (flmsg_forms.read_fields(wrapped.data if wrapped else file_path.read_bytes())
+                                  if key else None)
                         if is_mcf:
                             prec_label = ''      # MCForms carry no precedence
                         elif is_b2f:
                             prec_label = winlink.precedence(winlink.read_file(file_path))
                         elif key:
                             prec_label = flmsg_forms.precedence(key, fields).title()
-                        elif form_type == 'B2s Blank':
+                        elif form_type == 'B2s Blank' and not wrapped:
                             prec_label = self._b2s_prec_label(file_path)
                         else:
                             prec_label = self._extract_prec_label(content)
                         map_pin_label = '' if (is_mcf or is_b2f) else self._extract_map_pin_label(content, form_type)
+                        if wrapped and form_type == 'StatRep' and not re.search(r'^L06,[GYRU]', content, re.MULTILINE):
+                            map_pin_label = 'Unknown'    # lost in transit: don't call it Green
                         is_critical = self._is_critical_message(form_type, prec_label, map_pin_label)
                         if self.show_only_highlighted and not is_critical:
                             print(f"Skipped non-critical file: {file_path.name}, form_type={form_type}, prec_label={prec_label}, map_pin_label={map_pin_label}")
@@ -111,7 +127,7 @@ class FileProcessor(QThread):
                         if self.show_only_with_note and not has_note:
                             continue
                         self.files.append([
-                            file_path.name,
+                            wrapped.name if wrapped else file_path.name,
                             form_type,
                             file_date_str,
                             Path(file_path).resolve().as_posix(),  # Normalize to absolute POSIX path
@@ -122,7 +138,8 @@ class FileProcessor(QThread):
                             (mcforms.summary(content) if is_mcf
                              else winlink.summary(file_path) if is_b2f
                              else self._flmsg_summary(key, fields, content) if key
-                             else self._extract_summary(content, form_type, file_path))
+                             else self._extract_summary(content, form_type,
+                                                        Path(wrapped.name) if wrapped else file_path))
                         ])
                 except Exception as e:
                     print(f"Error processing {file_path}: {e}")
@@ -199,7 +216,7 @@ class FileProcessor(QThread):
         summary = {'from': '', 'subject': '', 'dtg': ''}
         try:
             if file_path.suffix.lower() == '.b2s':
-                data = file_path.read_bytes()
+                data = file_path.read_bytes() if file_path.is_file() else content.encode('utf-8')
                 summary.update(flmsg_forms.blank_summary(flmsg_forms.read_fields(data),
                                                          flmsg_forms.read_header(data)))
             else:

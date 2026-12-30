@@ -35,6 +35,7 @@ from form_types import (detect_form_type, FORMS_WITH_PRECEDENCE, is_every_form_t
 import flmsg_forms
 import mcforms
 import winlink
+import wrap_files
 import updater
 from pgp_utils import PGPUtils, SignatureViewer
 import re
@@ -1047,13 +1048,15 @@ class FileViewerApp(QMainWindow):
             f"&nbsp;&nbsp;&nbsp;<span style='color:{c['sig_bad']}; font-weight:bold;'>\u2716 Bad</span>"
             f"&nbsp;&nbsp;&nbsp;<span style='color:{c['sig_unsure']}; font-weight:bold;'>Unconfirmed</span>"
             f"&nbsp;&nbsp;&nbsp;<span style='color:{c['fg']};'>{icon('check.png')} = Has a note</span>"
+            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['fg']};'><span style='color:#E0A800;'>\u25B2</span> = Checksum failed</span>"
             f"&nbsp;&nbsp;&nbsp;<span style='color:{c['fg']};'><b>Bold</b> = New (not opened yet)</span>")
         self.legend_label.setStyleSheet(f"border: none; padding: 0 2px; color: {c['fg']};")
         self.legend_label.setToolTip("Priority rows: priority above Routine, or a StatRep map pin that isn't Green\n"
                                      "PGP signed: signature not checked yet (select the message to check it)\n"
                                      "Good: the signature matches (priority messages keep their color and get a checkmark)\n"
                                      "Bad: the message was changed after it was signed\n"
-                                     "Unconfirmed: you don't have the sender's public key, or the key expired or was revoked")
+                                     "Unconfirmed: you don't have the sender's public key, or the key expired or was revoked\n"
+                                     "Yellow triangle: a damaged message from fldigi's WRAP folder (no good copy was received)")
         self.legend_label.setMinimumWidth(1)   # a long legend must not stop the window getting narrower
         self.left_frame_layout.addWidget(self.legend_label)
         self.scrollbar = QScrollBar()
@@ -1417,7 +1420,10 @@ class FileViewerApp(QMainWindow):
         for col in range(len(self.LIST_HEADERS)):
             item.setForeground(col, QBrush(QColor(color)))
         script_dir = os.path.dirname(os.path.abspath(__file__))
-        if checked == 'bad':
+        damaged = wrap_files.is_wrap(path)
+        if damaged:
+            item.setIcon(0, AppTheme.caution_icon())
+        elif checked == 'bad':
             item.setIcon(0, AppTheme.x_icon(color))
         elif highlight and checked == 'good':
             # The text stays the priority color, so a checkmark shows the good signature
@@ -1433,6 +1439,8 @@ class FileViewerApp(QMainWindow):
             'bad': "BAD SIGNATURE: the message was changed after it was signed",
             'unsure': "Signed, but the signature can't be confirmed (click View Signature to see why)",
         }.get(checked, "Signed: select the message to check its signature") if signed else "")
+        if damaged:
+            item.setToolTip(0, "Checksum failed: the text may be damaged")
 
     # ------------------------------------------------------------------ new messages
     def _set_row_new(self, item, is_new):
@@ -1502,7 +1510,20 @@ class FileViewerApp(QMainWindow):
             folders.append(folder.as_posix())
         if self._winlink_on():
             folders += [p.as_posix() for p in winlink.received_folders()]
+        folders += [p.as_posix() for p in wrap_files.recv_folders(directories)]
         return folders
+
+    def _seed_wraps(self):
+        """The damaged messages already received the first time aren't "new"."""
+        if self.load_settings().get('wraps_seeded'):
+            return
+        if not self.seen.needs_seeding:
+            paths = [p.resolve().as_posix()
+                     for folder in wrap_files.recv_folders(self.selected_directories)
+                     for p in folder.glob('*') if wrap_files.is_wrap(p)]
+            if paths:
+                self.seen.mark_all_seen(paths)
+        self.save_settings({'wraps_seeded': True})
 
     # ------------------------------------------------------------------ Winlink (Pat)
     def _apply_source_folders(self, settings):
@@ -2300,6 +2321,7 @@ class FileViewerApp(QMainWindow):
             old.wait(5000)
         self._import_mcforms()
         self._seed_winlink()
+        self._seed_wraps()
         self.processor = FileProcessor(
             self._scan_directories(directories),
             self._form_filter(form_type or self.form_type),
@@ -2314,6 +2336,8 @@ class FileViewerApp(QMainWindow):
         self.processor.start()
 
     def display_content(self, content, form_type, file_path=""):
+        if file_path and wrap_files.is_wrap(file_path):
+            return self._damaged_body(file_path, form_type)
         if file_path and mcforms.is_mcf(file_path):
             # MCForm from JS8Call: answers matched to the form's questions (mcforms.py)
             try:
@@ -2358,6 +2382,34 @@ class FileViewerApp(QMainWindow):
             form_type, _ = self.get_file_info(file_path)
             parsed_content = self.parse_unknown_content(content, form_type)
         return parsed_content
+
+    @staticmethod
+    def _message_name(file_path):
+        """The file name to show: for a damaged message, the one it was sent with."""
+        if wrap_files.is_wrap(file_path):
+            return wrap_files.read(file_path).name
+        return Path(file_path).name
+
+    def _damaged_body(self, file_path, form_type):
+        """A message whose checksum failed: a warning, then as much of it as can be read."""
+        message = wrap_files.read(file_path)
+        key = flmsg_key(form_type)
+        if key:
+            body = flmsg_forms.form_body(key, flmsg_forms.read_fields(message.data))
+        elif form_type == 'B2s Blank':
+            body = Parser.parse_b2s_form_content(message.data)
+        elif form_type in ['AmRRON Blank', 'SitRep', 'StatRep', 'SpotRep', 'MAGNET General',
+                           'MAGNET SitRep', 'MAGNET StatRep']:
+            body = self.display_content(message.text, form_type)
+        else:
+            body = self.parse_unknown_content(message.text, form_type)
+        warning = ("<table width='100%' cellpadding='6' style='margin-bottom: 8px;'><tr>"
+                   "<td bgcolor='#FFCC00' style='color: #000000;'><b>&#9888; Checksum failed: "
+                   "this text may be damaged.</b><br>Check numbers, names and commands with "
+                   "the sender, or ask for a resend."
+                   + ("<br>A status lost in transit shows as Green." if form_type == 'StatRep' else "")
+                   + "</td></tr></table>")
+        return warning + body
 
     def parse_unknown_content(self, content, form_type):
         try:
@@ -2493,7 +2545,7 @@ class FileViewerApp(QMainWindow):
                     form_title = mcforms.title(Path(file_path).read_text(encoding='utf-8', errors='replace'))
                 elif winlink.is_b2f(file_path):
                     form_title = winlink.title(file_path)
-                filename = Path(file_path).name
+                filename = self._message_name(file_path)
                 html_content = f"""
                 <!DOCTYPE html>
                 <html>
@@ -2749,7 +2801,7 @@ class FileViewerApp(QMainWindow):
                 form_title = mcforms.title(Path(file_path).read_text(encoding='utf-8', errors='replace'))
             elif winlink.is_b2f(file_path):
                 form_title = winlink.title(file_path)
-            filename = Path(file_path).name
+            filename = self._message_name(file_path)
             html_content = f"""
             <!DOCTYPE html>
             <html>
@@ -3000,9 +3052,13 @@ class FileViewerApp(QMainWindow):
                     c['filter_on'], AppTheme.readable_text_on(c['filter_on']), c['filter_on_hover']))
 
         is_mcform = has_file and mcforms.is_mcf(self.current_file_path or '')
-        can_sign = has_file and not signed and not is_mcform and bool(self.gpg_path)
+        is_damaged = has_file and wrap_files.is_wrap(self.current_file_path)
+        can_sign = (has_file and not signed and not is_mcform and not is_damaged
+                    and bool(self.gpg_path))
         self.sign_button.setEnabled(can_sign)
-        if is_mcform:
+        if is_damaged:
+            self.sign_button.setToolTip("A message that failed its checksum can't be signed")
+        elif is_mcform:
             self.sign_button.setToolTip("MCForms heard on JS8Call can't be signed here")
         elif not self.gpg_path:
             self.sign_button.setToolTip("Signing needs GnuPG (Gpg4win on Windows)")
@@ -3137,8 +3193,9 @@ class FileViewerApp(QMainWindow):
             return
         self.current_file_path = new_path
         self._mark_opened(new_path)
-        self.has_sig_k2s = (self._get_file_signature_status(self.current_file_path)
-                            or PGPUtils.file_has_pgp_signature(self.current_file_path))
+        self.has_sig_k2s = (not wrap_files.is_wrap(new_path) and    # damaged: can't be verified
+                            (self._get_file_signature_status(self.current_file_path)
+                             or PGPUtils.file_has_pgp_signature(self.current_file_path)))
         self._check_signature()
         try:
             with open(self.current_file_path, 'r', encoding='latin1', errors='replace') as file:
@@ -3164,6 +3221,9 @@ class FileViewerApp(QMainWindow):
             file_date = datetime.datetime.fromtimestamp(Path(file_path).stat().st_mtime).strftime('%Y-%m-%d %H:%M:%S')
             with open(file_path, 'r', encoding='utf-8-sig', errors='replace') as f:
                 content = f.read().replace('\r\n', '\n').replace('\ufffd', '*')
+            if wrap_files.is_wrap(file_path):
+                message = wrap_files.read(file_path)
+                return detect_form_type(message.text, message.name), file_date
             form_type = detect_form_type(content, file_path)  # shared with the folder scan
             return form_type, file_date
         except Exception as e:
