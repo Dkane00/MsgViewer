@@ -986,7 +986,7 @@ class FileViewerApp(QMainWindow):
         self.directory_list_label.setStyleSheet("font-weight: bold; color: black; padding: 2px; background-color: #A0C4C4;")
         self.layout.addWidget(self.directory_list_label)
         self.directory_list = QTextEdit()
-        self.directory_list.setStyleSheet(f"background-color: #F8F7F2; color: black; border: 1px solid {AppTheme.COLORS['border']}; padding: 5px;")
+        self.directory_list.setStyleSheet(f"QTextEdit {{ background-color: #F8F7F2; color: black; border: 1px solid {AppTheme.COLORS['border']}; padding: 5px; }}")
         self.directory_list.setReadOnly(True)
         self.directory_list.setFixedHeight(60)
         self.layout.addWidget(self.directory_list)
@@ -1131,14 +1131,16 @@ class FileViewerApp(QMainWindow):
 
         self.text_content = QTextEdit()
         self.text_content.setStyleSheet(f"""
-            font-size: 12pt;
-            font-family: Arial, sans-serif;
-            line-height: 1.5;
-            background-color: {AppTheme.COLORS['view_bg']};
-            color: {AppTheme.COLORS['view_fg']};
-            padding: 10px;
-            border: 1px solid {AppTheme.COLORS['border']};
-            border-radius: 5px;
+            QTextEdit {{
+                font-size: 12pt;
+                font-family: Arial, sans-serif;
+                line-height: 1.5;
+                background-color: {AppTheme.COLORS['view_bg']};
+                color: {AppTheme.COLORS['view_fg']};
+                padding: 10px;
+                border: 1px solid {AppTheme.COLORS['border']};
+                border-radius: 5px;
+            }}
         """)
         self.text_content.setReadOnly(True)
         self.text_content.setAcceptRichText(True)
@@ -1217,13 +1219,15 @@ class FileViewerApp(QMainWindow):
         self.note_text.setAcceptRichText(False)
         self.note_text.setPlaceholderText("Type a note about this message here, then click Save Note...")
         self.note_text.setStyleSheet(f"""
-            font-size: 12pt;
-            font-family: Arial, sans-serif;
-            background-color: {AppTheme.COLORS['content_bg']};
-            color: {AppTheme.COLORS['fg']};
-            padding: 6px;
-            border: 1px solid {AppTheme.COLORS['border']};
-            border-radius: 5px;
+            QTextEdit {{
+                font-size: 12pt;
+                font-family: Arial, sans-serif;
+                background-color: {AppTheme.COLORS['content_bg']};
+                color: {AppTheme.COLORS['fg']};
+                padding: 6px;
+                border: 1px solid {AppTheme.COLORS['border']};
+                border-radius: 5px;
+            }}
         """)
         self.note_text.textChanged.connect(self.mark_note_changed)
         self.note_text.setMinimumHeight(50)

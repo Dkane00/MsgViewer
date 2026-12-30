@@ -599,7 +599,23 @@ class AppTheme:
         if 'Fusion' in QStyleFactory.keys():
             app.setStyle('Fusion')
         app.setPalette(AppTheme.palette())
+        app.setStyleSheet(AppTheme.scrollbar_stylesheet())
         return AppTheme.current
+
+    @staticmethod
+    def scrollbar_stylesheet():
+        """A scroll bar handle that stands out from its track in every theme. Set on the
+        whole app. Widget style sheets must name their widget (QTextEdit { ... }), or
+        their padding lands on the scroll bar too and squeezes the handle away."""
+        c = AppTheme.COLORS
+        handle = AppTheme.mix(c['content_bg'], c['fg'], 0.45)
+        hover = AppTheme.mix(c['content_bg'], c['fg'], 0.65)
+        return f"""
+            QScrollBar::handle {{ background-color: {handle}; border-radius: 3px; }}
+            QScrollBar::handle:hover {{ background-color: {hover}; }}
+            QScrollBar::handle:vertical {{ min-height: 30px; }}
+            QScrollBar::handle:horizontal {{ min-width: 30px; }}
+        """
 
     # ------------------------------------------------------------------ named themes
     @staticmethod
