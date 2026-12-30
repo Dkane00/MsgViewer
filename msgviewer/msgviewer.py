@@ -224,6 +224,16 @@ def saved_theme_choice():
         return 'Auto', None
 
 
+class MessageItem(QTreeWidgetItem):
+    """A message list row. The symbol column has no text, so it sorts by a number."""
+
+    def __lt__(self, other):
+        col = self.treeWidget().sortColumn()
+        if col == FileViewerApp.COL_MARK:
+            return (self.data(col, Qt.UserRole) or 0) < (other.data(col, Qt.UserRole) or 0)
+        return self.text(col) < other.text(col)
+
+
 class OneLineRowDelegate(QStyledItemDelegate):
     """Makes every message-list row exactly one line of text tall, with or without an
     icon. (The list gives all rows the height of the top row, so one taller row, e.g. one
@@ -655,12 +665,17 @@ class DirectoriesDialog(QDialog):
 
 class FileViewerApp(QMainWindow):
     # Columns of the message list. The file path is stored on column 0 (Qt.UserRole).
-    COL_RECEIVED, COL_FROM, COL_SUBJECT, COL_DTG, COL_PREC, COL_FORM, COL_FILE = range(7)
-    LIST_HEADERS = ['Received', 'From', 'Subject', 'DTG', 'Prec / Pin', 'Form Type', 'Filename']
+    # COL_MARK holds the row's symbol. It is numbered last, so saved layouts from before it
+    # existed still line up, but it is always shown first (see _pin_mark_column).
+    COL_RECEIVED, COL_FROM, COL_SUBJECT, COL_DTG, COL_PREC, COL_FORM, COL_FILE, COL_MARK = range(8)
+    LIST_HEADERS = ['Received', 'From', 'Subject', 'DTG', 'Prec / Pin', 'Form Type', 'Filename', '']
+    MARK_WIDTH = 42       # room for the widest symbol, "!" with a checkmark
 
     def __init__(self):
         super().__init__()
         self.selected_directories = []
+        self._arranging_columns = False   # True while code is moving the list columns
+        self._refit_received = False
         self.form_type = []
         self.date_range = None
         self.show_only_highlighted = False
@@ -1018,6 +1033,8 @@ class FileViewerApp(QMainWindow):
         header.setToolTip("Drag a heading to move a column; click to sort; right-click to reset")
         header.setContextMenuPolicy(Qt.CustomContextMenu)
         header.customContextMenuRequested.connect(self._create_header_context_menu)
+        header.sectionMoved.connect(lambda *_: self._pin_mark_column())
+        self.file_treeview.headerItem().setToolTip(self.COL_MARK, "Symbols (click to group them)")
         c = AppTheme.COLORS
         self.file_treeview.setStyleSheet(f"""
             QTreeWidget {{
@@ -1036,6 +1053,7 @@ class FileViewerApp(QMainWindow):
         """)
         self._set_default_column_widths()
         self.file_treeview.header().setStretchLastSection(True)
+        self._pin_mark_column()
         self.left_frame_layout.addWidget(self.file_treeview)
         # What the row colors and icons mean
         c = AppTheme.COLORS
@@ -1278,7 +1296,7 @@ class FileViewerApp(QMainWindow):
                 prec_text = prec_label
             else:
                 prec_text = ''
-            item = QTreeWidgetItem(self.file_treeview)
+            item = MessageItem(self.file_treeview)
             values = {
                 self.COL_RECEIVED: file_date[:16],  # YYYY-MM-DD HH:MM (sorts correctly as text)
                 self.COL_FROM: summary.get('from', ''),
@@ -1316,7 +1334,23 @@ class FileViewerApp(QMainWindow):
             # First run (no saved column widths): fit the short columns to their contents
             self._fit_short_columns()
             self._auto_size_columns = False
+        if self._refit_received and self.file_treeview.topLevelItemCount():
+            self.file_treeview.resizeColumnToContents(self.COL_RECEIVED)
+            self.file_treeview.setColumnWidth(
+                self.COL_RECEIVED, self.file_treeview.columnWidth(self.COL_RECEIVED) + 8)
+            self._refit_received = False
         self._apply_search_filter()
+
+    def _pin_mark_column(self):
+        """Keep the symbol column at the far left and at its own width."""
+        if self._arranging_columns:
+            return
+        self._arranging_columns = True
+        header = self.file_treeview.header()
+        header.moveSection(header.visualIndex(self.COL_MARK), 0)
+        header.setSectionResizeMode(self.COL_MARK, QHeaderView.Fixed)
+        header.resizeSection(self.COL_MARK, self.MARK_WIDTH)
+        self._arranging_columns = False
 
     def _set_default_column_widths(self):
         for col, width in ((self.COL_RECEIVED, 155), (self.COL_FROM, 110), (self.COL_SUBJECT, 340),
@@ -1336,8 +1370,11 @@ class FileViewerApp(QMainWindow):
 
     def _reset_columns(self):
         header = self.file_treeview.header()
-        for col in range(len(self.LIST_HEADERS)):
+        self._arranging_columns = True
+        for col in range(self.COL_MARK):
             header.moveSection(header.visualIndex(col), col)
+        self._arranging_columns = False
+        self._pin_mark_column()
         self._set_default_column_widths()
         self._fit_short_columns()
         self.file_treeview.sortByColumn(self.COL_RECEIVED, Qt.DescendingOrder)
@@ -1422,25 +1459,27 @@ class FileViewerApp(QMainWindow):
         script_dir = os.path.dirname(os.path.abspath(__file__))
         damaged = wrap_files.is_wrap(path)
         if damaged:
-            item.setIcon(0, AppTheme.caution_icon())
+            item.setIcon(self.COL_MARK, AppTheme.caution_icon())
         elif checked == 'bad':
-            item.setIcon(0, AppTheme.x_icon(color))
+            item.setIcon(self.COL_MARK, AppTheme.x_icon(color))
         elif highlight and checked == 'good':
             # The text stays the priority color, so a checkmark shows the good signature
-            item.setIcon(0, AppTheme.with_check_icon(os.path.join(script_dir, 'warning.png'), c['sig_good']))
+            item.setIcon(self.COL_MARK, AppTheme.with_check_icon(os.path.join(script_dir, 'warning.png'), c['sig_good']))
         elif highlight:
-            item.setIcon(0, QIcon(os.path.join(script_dir, 'warning.png')))
+            item.setIcon(self.COL_MARK, QIcon(os.path.join(script_dir, 'warning.png')))
         elif has_note:
-            item.setIcon(0, QIcon(os.path.join(script_dir, 'check.png')))
+            item.setIcon(self.COL_MARK, QIcon(os.path.join(script_dir, 'check.png')))
         else:
-            item.setIcon(0, QIcon())
-        item.setToolTip(0, {
+            item.setIcon(self.COL_MARK, QIcon())
+        item.setToolTip(self.COL_MARK, {
             'good': "Signed: the signature is good",
             'bad': "BAD SIGNATURE: the message was changed after it was signed",
             'unsure': "Signed, but the signature can't be confirmed (click View Signature to see why)",
         }.get(checked, "Signed: select the message to check its signature") if signed else "")
         if damaged:
-            item.setToolTip(0, "Checksum failed: the text may be damaged")
+            item.setToolTip(self.COL_MARK, "Checksum failed: the text may be damaged")
+        item.setData(self.COL_MARK, Qt.UserRole,
+                     4 if highlight else 3 if damaged else 2 if checked == 'bad' else 1 if has_note else 0)
 
     # ------------------------------------------------------------------ new messages
     def _set_row_new(self, item, is_new):
@@ -2148,6 +2187,7 @@ class FileViewerApp(QMainWindow):
             # size of message vs note while the note is open (even if it's hidden right now)
             'note_split_sizes': self.content_splitter.sizes() if self.note_panel_open else self._note_open_sizes,
             'list_header_state': to_text(self.file_treeview.header().saveState()),
+            'list_columns': len(self.LIST_HEADERS),
             'list_font_family': self.file_treeview.font().family(),
             'list_font_points': self.file_treeview.font().pointSizeF(),
         })
@@ -2169,7 +2209,19 @@ class FileViewerApp(QMainWindow):
                 self.set_note_panel_open(settings.get('note_panel_open', True))
             QTimer.singleShot(0, apply_note_layout)
             if settings.get('list_header_state'):
+                # A layout saved before the symbol column is put back without it first
+                old_layout = settings.get('list_columns', self.COL_MARK) == self.COL_MARK
+                self._arranging_columns = True
+                if old_layout:
+                    self.file_treeview.setColumnCount(self.COL_MARK)
                 self.file_treeview.header().restoreState(from_text(settings['list_header_state']))
+                if old_layout:
+                    self.file_treeview.setColumnCount(len(self.LIST_HEADERS))
+                    self.file_treeview.setHeaderLabels(self.LIST_HEADERS)
+                    # Received was widened to hold the symbols: fit it again, once
+                    self._refit_received = True
+                self._arranging_columns = False
+                self._pin_mark_column()
                 self._auto_size_columns = False  # keep the user's own column widths
                 self._scale_columns_to_font(settings.get('list_font_family'),
                                             settings.get('list_font_points'))
@@ -2193,7 +2245,7 @@ class FileViewerApp(QMainWindow):
         if ratio == 1:
             return
         header = self.file_treeview.header()
-        for col in range(len(self.LIST_HEADERS)):
+        for col in range(self.COL_MARK):     # the symbol column keeps its width
             header.resizeSection(col, round(header.sectionSize(col) * ratio))
 
     def set_treeview_height(self, num_rows):
@@ -3015,12 +3067,7 @@ class FileViewerApp(QMainWindow):
                 item.setData(0, Qt.UserRole + 2, True)
                 self._style_row(item)
                 if self.sig_results.get(self.current_file_path) != before:
-                    # A new mark makes the line longer: don't let it cut off the time
-                    tree = self.file_treeview
-                    needed = tree.sizeHintForIndex(tree.indexFromItem(item, 0)).width() + 4
-                    if tree.columnWidth(0) < needed:
-                        tree.setColumnWidth(0, needed)
-                break
+                    break
 
     def _update_signature_buttons(self, has_file):
         """View Signature: normal when valid, amber when the sender's key is missing,

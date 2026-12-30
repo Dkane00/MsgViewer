@@ -26,6 +26,9 @@ fldigi's `WRAP/recv` folder and lists those messages with a yellow caution trian
 warning above the text. A damaged message is left out when a good copy of it was received.
 The files are only read, never changed.
 
+The message list's symbols (priority, damaged, bad signature, has a note) have their own
+narrow column, always at the far left, instead of widening the Received column.
+
 ## Bug fixes
 
 These were made on the `main` branch, so they also apply without the user-interface
