@@ -4,7 +4,8 @@
 
 4.1.0 added easy installing and updating (installers for Linux and Windows, Check for
 Updates with one-click updating, notes kept outside the program folder), a sidebar in
-place of the Settings menu, quick filter buttons, and listing of damaged messages.
+place of the Settings menu, quick filter buttons, and listing of damaged messages (the
+sections from "Easy installing and updating" to the end of this file).
 
 4.0.1 added MCForms from JS8Call, the MAGNET custom forms, Winlink messages from Pat,
 folding sections in Filters, and Winlink signatures with settable MCForm and Winlink
@@ -16,16 +17,6 @@ MsgViewer is licensed under the GPL-3.0 (see `LICENSE`); for credits, see `CREDI
 For full details of each change, see the git history.
 
 ---
-
-## Damaged messages
-
-A wrapped message whose checksum fails is no longer invisible. MsgViewer also looks in
-fldigi's `WRAP/recv` folder and lists those messages with a yellow caution triangle and a
-warning above the text. A damaged message is left out when a good copy of it was received.
-The files are only read, never changed.
-
-The message list's symbols (priority, damaged, bad signature, has a note) have their own
-narrow column, always at the far left, instead of widening the Received column.
 
 ## Bug fixes
 
@@ -400,26 +391,49 @@ Made on the `msgviewer-rename` branch (December 2026).
 ## Sidebar
 
 - A **sidebar** down the left side of the window replaces the **Settings** button and its
-  menu. At the top are the application icon, the computer's local time and, smaller and
-  dimmer, the UTC time on a 24-hour clock.
+  menu. At the top are the application icon, the computer's local time and, smaller, the
+  UTC time on a 24-hour clock.
 - Its buttons are icons with a short name under them: **Folders** (Folder Settings),
   **Themes** (Theme Manager), **Settings**, **Help** and **About**.
-- **Help** opens the user manual (PDF). **About** shows a short description, the version
-  and a button that opens MsgViewer's GitHub page in the web browser.
-- The **Automatic folder checking** tick box moved into Folder Settings.
+- **Help** opens the user manual (PDF). **About** shows a short description, which says
+  MsgViewer is the renamed FLMsgViewer, the version, and a button that opens MsgViewer's
+  GitHub page in the web browser.
 - **Settings** opens a list with **Notes & Tags** and **Update**.
   **Notes & Tags** shows the folder notes and tags are kept in, with **Open Notes Folder**
-  and **Clean Up Notes**. **Update** opens a panel with **Check for Updates** and **Check for updates at startup**.
-  The panel also shows the version in use and when updates were last checked.
-- The Theme Manager's theme list is easier to read: text is two points larger than the
-  system font, rows have a little more room, and built-in themes are no longer in italics.
-- The message list uses **DejaVu Sans**, shipped with MsgViewer (`msgviewer/fonts/`, with
-  its license) so it looks the same on every system. Saved column widths are widened to fit.
-- **Quick filter row** under Refresh and Filters: on/off buttons for AmRRON, MAGNET,
-  MCForms and Winlink, each with a pull-down of tick boxes for its form types. The buttons
-  and tick boxes are remembered after a restart. With several buttons on, messages matching
-  any of them show, along with any form types ticked in Filters; the date, tag and
-  "Show Only" filters still narrow the list.
+  and **Clean Up Notes**. **Update** opens a panel with **Check for Updates** and
+  **Check for updates at startup**, and shows the version in use and when updates were
+  last checked.
+- The **Automatic folder checking** tick box moved into Folder Settings.
+
+## Quick filters and new messages
+
+- A **quick filter row** under Refresh and Filters has on/off buttons for AmRRON, MAGNET,
+  MCForms and Winlink, each with a pull-down of tick boxes for its form types. A button
+  that is on takes the theme's button color.
+- The buttons and tick boxes are remembered after a restart. With several buttons on,
+  messages matching any of them show, along with any form types ticked in Filters; the
+  date, tag and "Show Only" filters still narrow the list.
 - The new-message count beside the search box is now a **(New #)** button that lists only
   the new messages. A message you open there stays listed for 20 minutes. Clicking the
   button again or changing a filter turns it off.
+
+## Message list, themes and other changes
+
+- The message list uses **DejaVu Sans**, shipped with MsgViewer (`msgviewer/fonts/`, with
+  its license) so it looks the same on every system. Saved column widths are widened to fit.
+- The color legend under the list wraps onto a second line in a narrow window.
+- The Theme Manager's theme list is easier to read: text is two points larger than the
+  system font, rows have a little more room, and built-in themes are no longer in italics.
+  Its preview no longer shows a Settings button.
+- The MCForms group in Filters is now labelled **MCForms (JS8Spotter)**.
+- The user manual covers all of the above, with new screenshots.
+
+## Damaged messages
+
+A wrapped message whose checksum fails is no longer invisible. MsgViewer also looks in
+fldigi's `WRAP/recv` folder and lists those messages with a yellow caution triangle and a
+warning above the text. A damaged message is left out when a good copy of it was received.
+The files are only read, never changed.
+
+The message list's symbols (priority, damaged, bad signature, has a note) have their own
+narrow column, always at the far left, instead of widening the Received column.

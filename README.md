@@ -10,6 +10,10 @@ checks and makes PGP signatures, and lets you add your own notes and tags.
 MsgViewer was called **FLMsgViewer** until December 2026, when it only showed
 FLMsg and FLAMP messages.
 
+![MsgViewer main window: the sidebar, the message list with priority and signed messages, and an open message with its note](docs/main-window.png)
+
+*The main window, showing made-up example messages.*
+
 ## What it shows
 
 - **FLMsg and FLAMP messages**: every form built into FLMsg (ICS, HICS, Radiogram,
