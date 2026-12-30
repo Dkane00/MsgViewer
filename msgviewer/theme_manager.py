@@ -2,7 +2,7 @@
 # Co-authored by Claude Opus 5.5 (Anthropic)
 #
 # Licensed under the GNU General Public License v3.0.
-"""Theme Manager window (Settings > Theme Manager).
+"""Theme Manager window (Themes in the sidebar).
 
 Left: the list of themes. The built-in ones (Auto, Light, Dark) can't be changed; the
 user's own themes can be made (New, Copy), renamed, deleted, exported to a file and
@@ -78,8 +78,8 @@ class ThemePreview(QFrame):
         outer.setSpacing(6)
 
         top = QHBoxLayout()
-        self.b_settings, self.b_refresh, self.b_filters = (QPushButton(t) for t in ("Settings", "Refresh", "Filters"))
-        for b in (self.b_settings, self.b_refresh, self.b_filters):
+        self.b_refresh, self.b_filters = (QPushButton(t) for t in ("Refresh", "Filters"))
+        for b in (self.b_refresh, self.b_filters):
             top.addWidget(b)
         outer.addLayout(top)
 
@@ -185,7 +185,7 @@ class ThemePreview(QFrame):
         button = (f"QPushButton {{ background-color: {c['primary']}; color: {c['button_fg']}; font-weight: bold;"
                   f" border: 3px solid {c['border']}; padding: 2px 8px; min-width: 60px; }}"
                   f" QPushButton:disabled {{ background-color: {c['disabled_bg']}; color: {c['disabled_fg']}; }}")
-        for b in (self.b_settings, self.b_refresh, self.b_filters, self.b_sig, self.b_sign, self.b_form):
+        for b in (self.b_refresh, self.b_filters, self.b_sig, self.b_sign, self.b_form):
             b.setStyleSheet(button)
         small = "font-weight: bold; border-radius: 3px; padding: 2px 8px;"
         self.b_tags.setStyleSheet(f"QPushButton {{ background-color: {c['toggle_bg']}; color: {c['muted']};"

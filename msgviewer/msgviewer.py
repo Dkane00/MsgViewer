@@ -1066,15 +1066,21 @@ class FileViewerApp(QMainWindow):
         c = AppTheme.COLORS
         icon_dir = os.path.dirname(os.path.abspath(__file__))
         icon = lambda name: f"<img src='{Path(icon_dir, name).as_posix()}' width='14' height='14' style='vertical-align: middle;'>"
-        self.legend_label = QLabel(
-            f"<span style='color:{c['priority']}; font-weight:bold;'>{icon('warning.png')} Priority / critical</span>"
-            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['signed']}; font-weight:bold;'>PGP signed</span>"
-            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['sig_good']}; font-weight:bold;'>Good</span>"
-            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['sig_bad']}; font-weight:bold;'>\u2716 Bad</span>"
-            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['sig_unsure']}; font-weight:bold;'>Unconfirmed</span>"
-            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['fg']};'>{icon('check.png')} = Has a note</span>"
-            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['fg']};'><span style='color:#E0A800;'>\u25B2</span> = Checksum failed</span>"
-            f"&nbsp;&nbsp;&nbsp;<span style='color:{c['fg']};'><b>Bold</b> = New (not opened yet)</span>")
+        # Each entry is kept whole with no-break spaces; a narrow window wraps between them
+        entries = [
+            f"<span style='color:{c['priority']}; font-weight:bold;'>{icon('warning.png')} Priority / critical</span>",
+            f"<span style='color:{c['signed']}; font-weight:bold;'>PGP signed</span>",
+            f"<span style='color:{c['sig_good']}; font-weight:bold;'>Good</span>",
+            f"<span style='color:{c['sig_bad']}; font-weight:bold;'>\u2716 Bad</span>",
+            f"<span style='color:{c['sig_unsure']}; font-weight:bold;'>Unconfirmed</span>",
+            f"<span style='color:{c['fg']};'>{icon('check.png')} = Has a note</span>",
+            f"<span style='color:{c['fg']};'><span style='color:#E0A800;'>\u25B2</span> = Checksum failed</span>",
+            f"<span style='color:{c['fg']};'><b>Bold</b> = New (not opened yet)</span>",
+        ]
+        # (spaces inside the tags' attributes must stay ordinary ones)
+        keep_whole = lambda html: re.sub(r" (?![^<>]*>)", "&nbsp;", html)
+        self.legend_label = QLabel("&nbsp;&nbsp; ".join(keep_whole(e) for e in entries))
+        self.legend_label.setWordWrap(True)
         self.legend_label.setStyleSheet(f"border: none; padding: 0 2px; color: {c['fg']};")
         self.legend_label.setToolTip("Priority rows: priority above Routine, or a StatRep map pin that isn't Green\n"
                                      "PGP signed: signature not checked yet (select the message to check it)\n"
