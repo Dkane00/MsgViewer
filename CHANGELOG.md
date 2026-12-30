@@ -2,15 +2,13 @@
 
 **Current version: 4.1.0**
 
-4.1.0 added easy installing and updating: installers for Linux and Windows, Check for
-Updates with one-click updating, and notes kept outside the program folder (the last
-section below).
+4.1.0 added easy installing and updating (installers for Linux and Windows, Check for
+Updates with one-click updating, notes kept outside the program folder), a sidebar in
+place of the Settings menu, quick filter buttons, and listing of damaged messages.
 
 4.0.1 added MCForms from JS8Call, the MAGNET custom forms, Winlink messages from Pat,
 folding sections in Filters, and Winlink signatures with settable MCForm and Winlink
-folders (the last five sections below).
-
-**Not released yet:** a sidebar replaces the Settings menu (see the end of this file).
+folders (the sections from "MCForms from JS8Call" to "Winlink signatures").
 
 A summary of what changed in MsgViewer (formerly FLMsgViewer) compared with the
 original **FLMsgViewer 3.8.0 by Rich Whittington (KD9DSS)**, plus the signature features from KD9DSS's 3.9.2.
@@ -381,12 +379,12 @@ Made on the `msgviewer-rename` branch (December 2026).
   missing, gives MsgViewer its own Python with PyQt5 in `%LOCALAPPDATA%\MsgViewer`, adds
   Start menu and desktop shortcuts, and offers to install Gpg4win. Running either
   installer again updates MsgViewer; `--uninstall` (`-Uninstall` on Windows) removes it.
-- **Check for Updates** in the Settings menu asks GitHub for the newest release. A copy
+- **Check for Updates** (under **Settings ▸ Update**) asks GitHub for the newest release. A copy
   set up by an installer can update itself (**Update Now**): it downloads the new
   version, swaps it in and restarts. Other copies (e.g. a git checkout) are never
   changed; they offer the download page instead. **Skip This Version** stops the
   reminder for that version.
-- **Check for Updates at Startup** (Settings menu, on by default) checks at most once a
+- **Check for updates at startup** (under **Settings ▸ Update**, on by default) checks at most once a
   day and says nothing unless there is a new version.
 - **Notes and tags moved to the settings folder** (`~/.config/msgviewer/MyNotesAnnotations`,
   or `AppData\Roaming\MsgViewer\MyNotesAnnotations` on Windows), so updates can't lose
@@ -399,7 +397,7 @@ Made on the `msgviewer-rename` branch (December 2026).
   folder can be deleted. (`msgviewer.py --move-data-from FOLDER...` does the moving; the
   installers use it.)
 
-## Sidebar (not released yet)
+## Sidebar
 
 - A **sidebar** down the left side of the window replaces the **Settings** button and its
   menu. At the top are the application icon, the computer's local time and, smaller and
