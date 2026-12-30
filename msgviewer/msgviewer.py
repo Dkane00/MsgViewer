@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import (
     QTextEdit, QScrollBar, QFileDialog, QStatusBar,
     QMessageBox, QMenu, QFrame, QCheckBox, QStackedWidget, QComboBox, QDialog,
     QGroupBox, QLineEdit, QListWidget, QListWidgetItem, QGridLayout, QSplitter, QHeaderView, QScrollArea,
-    QStyledItemDelegate, QSizePolicy
+    QStyledItemDelegate, QSizePolicy, QStyleOptionViewItem
 )
 from PyQt5.QtCore import QUrl, Qt, QTimer, QDate, QByteArray, QSize, QFileSystemWatcher
 import unicodedata
@@ -242,6 +242,13 @@ class OneLineRowDelegate(QStyledItemDelegate):
         size = super().sizeHint(option, index)
         size.setHeight(option.fontMetrics.height())
         return size
+
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        if index.column() == FileViewerApp.COL_MARK:
+            # Symbols line up on the right, so a single one has no gap after it
+            option.decorationPosition = QStyleOptionViewItem.Right
+            option.decorationAlignment = Qt.AlignRight | Qt.AlignVCenter
 
 
 class OrphanedNotesDialog(QDialog):
