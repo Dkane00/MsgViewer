@@ -1,6 +1,10 @@
 # Changelog
 
-**Current version: 4.1.1**
+**Current version: 4.2.0**
+
+4.2.0 adds status colors to MCForm answers: green for working, yellow for partly
+working, red for not working or destroyed, gray for unknown (the "MCForm status colors"
+section at the end of this file).
 
 4.1.1 fixes the scroll bars in the message view and the note box, which had no visible
 handle. The handle now shows how far down you are, and stands out in every theme.
@@ -440,3 +444,22 @@ The files are only read, never changed.
 
 The message list's symbols (priority, damaged, bad signature, has a note) have their own
 narrow column, always at the far left, instead of widening the Received column.
+
+## MCForm status colors
+
+MCForm questions that ask how well something is working (water, power, phones, roads,
+supplies and so on) now show their answer with a colored dot and colored text, using the
+same colors as StatReps:
+
+- **Green**: good, working normally
+- **Yellow**: partly working, limited or degraded
+- **Red**: mostly not working, or destroyed
+- **Gray**: unknown or N/A
+
+Each form numbers its answers its own way (on F!505 Area Assessment 3 is best and 0 is
+worst; on F!301 1 is "fully functional" and 3 is "No"), so the good and bad answers are
+listed per form in `mcforms.py`. Colors are used on F!104, F!301, F!303, F!304, F!306,
+F!307 (air quality), F!309 (severity), F!500, F!505, F!506, F!701B and F!701C. Questions
+that aren't a better-or-worse scale stay plain, and so does a form whose answer choices
+differ from the built-in version (such as a newer form file the user added), so a
+changed form is never colored wrong. The user manual has a new "Status colors" section.

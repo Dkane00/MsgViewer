@@ -72,6 +72,90 @@ def series_name(form_id):
     return OTHER_SERIES[0]
 
 
+# ---------------------------------------------------------------- answer colors
+
+# Questions whose answers say how well something is working get a status color in
+# the message pane: G = good / working (green), Y = partly working (yellow),
+# R = mostly not working or destroyed (red), U = unknown (gray). The form files
+# don't say which answers are good or bad, and each form numbers its answers its
+# own way (3 is best on F!505, 1 is best on F!301), so the rules are listed here
+# by hand. A rule covers the questions whose text starts with one of its prefixes
+# ('*' = every question), and only when the question's answer codes are exactly
+# the rule's codes, so a changed or user-replaced form is left uncolored rather
+# than colored wrong. Questions that aren't a better/worse scale (categories,
+# times, sizes, evacuation steps) are left plain.
+_WORKING_4 = {'1': 'G', '2': 'Y', '3': 'R', '4': 'U'}            # Yes / Partially / No / Unknown
+_CELL_5 = {'1': 'G', '2': 'Y', '3': 'Y', '4': 'R', '5': 'U'}      # Yes / calls only / texts only / No / Unknown
+_GOOD_FAIR_BAD = {'1': 'G', '2': 'Y', '3': 'R'}
+_SUPPLY_5 = {'1': 'G', '2': 'Y', '3': 'Y', '4': 'R', '5': 'U'}    # Normal / slow / very limited / none / Unknown
+_SUPPLY_6 = {'1': 'G', '2': 'Y', '3': 'Y', '4': 'Y', '5': 'R', '6': 'U'}
+
+RATINGS = {
+    'F!104': [(('Current status',), _GOOD_FAIR_BAD)],
+    'F!301': [
+        (('Phone landline', 'Local AM/FM/TV', 'Internet', 'Public water', 'Commercial power',
+          'Natural gas', 'NOAA Weather'), _WORKING_4),
+        (('Cell phone',), _CELL_5),
+    ],
+    'F!303': [
+        (('Overall ability',), {'1': 'G', '2': 'Y', '3': 'Y', '4': 'R', '5': 'R', 'U': 'U'}),
+        (('Hospital COMMUNICATION: Internet',), {'1': 'G', '2': 'R', '3': 'Y', 'U': 'U'}),
+        (('Hospital COMMUNICATION: Landline',),
+         {'1': 'G', '2': 'Y', '3': 'Y', '4': 'Y', '5': 'Y', '6': 'Y', '7': 'Y', 'U': 'U'}),
+        (('Hospital COMMUNICATION: Amateur',),
+         {'1': 'G', '2': 'Y', '3': 'Y', '4': 'Y', '5': 'Y', '6': 'Y', 'U': 'U'}),
+        (('Hospital UTILITIES: Power', 'Hospital UTILITIES: Water'),
+         {'1': 'G', '2': 'G', '3': 'Y', 'N': 'R', 'U': 'U'}),
+        (('Hospital UTILITIES: HVAC',), {'1': 'G', '2': 'Y', 'N': 'R', 'U': 'U'}),
+        (('Casualties',), {'1': 'G', '2': 'Y', '3': 'Y', '4': 'R', '5': 'R', '6': 'R', '7': 'R'}),
+    ],
+    'F!304': [
+        (('Phone landline', 'Local AM/FM/TV', 'Internet', 'Public water', 'NOAA Weather'), _WORKING_4),
+        (('Cell phone',), _CELL_5),
+        (('Commercial or backup power',), _SUPPLY_6),
+        (('Natural gas or propane',), {'1': 'G', '2': 'Y', '3': 'Y', '4': 'R', '5': 'U'}),
+    ],
+    'F!306': [(('Power status',),
+               {'0': 'G', '1': 'G', '2': 'Y', '3': 'Y', '4': 'R', '5': 'R', '6': 'Y', '7': 'R', '8': 'R'})],
+    'F!307': [(('Air Quality',), {'1': 'G', '2': 'Y', '3': 'Y', '4': 'R', '5': 'R', 'U': 'U'})],
+    'F!309': [(('Severity',), {'1': 'G', '2': 'Y', '3': 'R', '4': 'R', '5': 'U'})],
+    'F!500': [
+        (('Mood',), {'1': 'G', '2': 'Y', '3': 'Y', '4': 'R', '5': 'R', '6': 'R', '7': 'U'}),
+        (('Eggs', 'Milk', 'Bread', 'Bottled water', 'Propane', 'Batteries', 'Gasoline storage',
+          'Ammunition', 'Building Repair'), _SUPPLY_5),
+        (('Gasoline', 'Diesel'), _SUPPLY_6),
+    ],
+    'F!505': [(('*',), {'3': 'G', '2': 'Y', '1': 'R', '0': 'R', 'X': 'U'})],
+    'F!506': [
+        (('Subjective assessment',), {'0': 'U', '1': 'G', '2': 'Y', '3': 'R', '4': 'R'}),
+        (('Road Debris', 'Road Damage'), {'0': 'U', '1': 'G', '2': 'Y', '3': 'R', '4': 'R', '5': 'R'}),
+        (('Power Infrastructure',), {'0': 'U', '1': 'G', '2': 'Y', '3': 'R', '4': 'R'}),
+        # Flooding lists 0 twice (Unknown and No flooding); MsgViewer shows "No flooding"
+        (('Flooding',), {'0': 'G', '1': 'Y', '2': 'R', '3': 'R', '4': 'R'}),
+    ],
+    'F!701B': [
+        (('LOCAL STATUS', 'COMMUNICATIONS', 'MOBILITY', 'RESOURCES'), _GOOD_FAIR_BAD),
+        (('GRID POWER',), {'1': 'G', '2': 'R', '3': 'Y'}),       # Present / Outage / Unstable
+    ],
+    'F!701C': [(('Current Operational Status',), _GOOD_FAIR_BAD)],
+}
+
+RATING_COLOR_KEYS = {'G': 'status_green', 'Y': 'status_orange', 'R': 'status_red', 'U': 'status_gray'}
+
+
+def rating(form, question, code):
+    """'G', 'Y', 'R', 'U' for a rated answer, or None for one that isn't a rating."""
+    item = next((it for it in form.items if it[0] == 'question' and it[1] == question), None)
+    if item is None:
+        return None
+    codes = {c for c, _ in item[2]}
+    q = question.lower()
+    for prefixes, levels in RATINGS.get(form.id, []):
+        if any(p == '*' or q.startswith(p.lower()) for p in prefixes):
+            return levels.get(code) if set(levels) == codes else None
+    return None
+
+
 # ---------------------------------------------------------------- form files
 
 class Form:
@@ -513,7 +597,14 @@ def form_body(content, colors):
                 section = sec
                 if sec:
                     out.append(f"<tr><td colspan='2' class='mc-section'>{e(sec)}</td></tr>")
-            shown = e(answer) if ok else f"<span class='mc-bad'>{e(answer)}</span>"
+            level = rating(form, question, code) if ok else None
+            if level:
+                color = c[RATING_COLOR_KEYS[level]]
+                shown = f"<span style='color: {color};'>● {e(answer)}</span>"
+            elif ok:
+                shown = e(answer)
+            else:
+                shown = f"<span class='mc-bad'>{e(answer)}</span>"
             out.append(f"<tr><td width='45%' valign='top'>{e(question)}</td>"
                        f"<td valign='top'><b>{shown}</b> <span class='mc-code'>({e(code)})</span></td></tr>")
         filled_fields = [f for f in fields if f[2]]
